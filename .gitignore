@@ -1,0 +1,65 @@
+# ===== Unity standard =====
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]ackup/
+/.vs/
+/.vscode/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.pidb
+*.booproj
+*.suo
+*.userprefs
+UpgradeLog.htm
+*.apk
+*.aab
+*.unitypackage
+
+# ===== Level 1 (Level2 lake level) - NOT sent, Main Menu only =====
+/Assets/Scenes/Level2.unity
+/Assets/Scenes/Level2.unity.meta
+/Assets/Scenes/Level2/
+/Assets/Scenes/Level2.meta
+/Assets/Levels/
+/Assets/Levels.meta
+/Assets/IslandUI/Scripts/Level/
+/Assets/IslandUI/Scripts/Level.meta
+/Assets/IslandUI/Editor/LakeLevelBuilder.cs*
+/Assets/IslandUI/Editor/LakeWaterTweaks.cs*
+/Assets/IslandUI/Editor/SoundHookup.cs*
+/Assets/IslandUI/Editor/ShowInScene.cs*
+
+# Asset packs used only by the level
+/Assets/PolyKebap/
+/Assets/PolyKebap.meta
+/Assets/Houidisoft technology/
+/Assets/Houidisoft technology.meta
+
+# Level-only sounds (the menu uses Music_Menu, UI_Click, UI_Hover only)
+/Assets/Audio/*
+!/Assets/Audio/Edited/
+/Assets/Audio/Edited/*
+!/Assets/Audio/Edited/Music_Menu.ogg*
+!/Assets/Audio/Edited/UI_Click.wav*
+!/Assets/Audio/Edited/UI_Hover.wav*
+
+# Mountain asset: big extra packages + demo scene (menu only needs Demo/LightingData + lightmaps)
+/Assets/Holotna/Mountain/_HDRP/
+/Assets/Holotna/Mountain/_HDRP.meta
+/Assets/Holotna/Mountain/_URP/
+/Assets/Holotna/Mountain/_URP.meta
+/Assets/Holotna/Mountain/Scenes/Demo.unity
+/Assets/Holotna/Mountain/Scenes/Demo.unity.meta
+
+# Template leftovers
+/Assets/Scenes/SampleScene.unity*
+/Assets/TutorialInfo/
+/Assets/TutorialInfo.meta
+/Assets/Readme.asset*
