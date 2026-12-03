@@ -44,6 +44,10 @@ namespace ForestEscape
         public Transform centerTarget;
         public Transform portalTarget;
 
+        [Header("Chapter (1 = Level 1, 2 = forest trail to the lake)")]
+        public int chapter = 1;
+        public Transform lakeTarget;
+
         public Quest Current { get; private set; }
         public readonly List<Quest> Completed = new List<Quest>();
         public event Action<Quest> OnQuestChanged;
@@ -84,6 +88,14 @@ namespace ForestEscape
         Quest BuildQuest(int stage)
         {
             var q = new Quest();
+            if (chapter == 2)
+            {
+                if (stage != 0) return null;
+                q.title = "The Path to the Lake";
+                q.description = "The key of the four guardians hums in your pocket. Beyond the forest a crystal lake is waiting. Follow the compass along the old trail.";
+                q.objectives.Add(new Objective { id = "lake_reached", text = "Follow the compass to the lake", target = lakeTarget, targetName = "Crystal Lake" });
+                return q;
+            }
             switch (stage)
             {
                 case 0:

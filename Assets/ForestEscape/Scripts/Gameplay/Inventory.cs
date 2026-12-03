@@ -42,7 +42,15 @@ namespace ForestEscape
         public event Action<ItemData> OnItemAdded;
         public event Action<ItemData> OnItemUsed;
 
-        void Awake() { I = this; }
+        [Tooltip("Items the player already carries when this scene starts (no pop-up), e.g. map and compass on the trail.")]
+        public string[] startingItems = new string[0];
+
+        void Awake()
+        {
+            I = this;
+            foreach (var id in startingItems)
+                if (!string.IsNullOrEmpty(id) && !Has(id) && ItemDB.Get(id) != null) Items.Add(id);
+        }
 
         public bool Has(string id) => Items.Contains(id);
 

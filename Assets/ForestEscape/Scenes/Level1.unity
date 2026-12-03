@@ -159311,7 +159311,7 @@ MonoBehaviour:
   player: {fileID: 1696611596}
   playerSpawn: {fileID: 1477757987}
   menuCamera: {fileID: 1827290234}
-  nextLevelScene: Level2
+  nextLevelScene: ForestTrail
 --- !u!1 &1182263133
 GameObject:
   m_ObjectHideFlags: 0

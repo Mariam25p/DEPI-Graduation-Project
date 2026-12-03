@@ -27,7 +27,16 @@ namespace ForestEscape
         public FirstPersonController player;
         public Transform playerSpawn;
         public Camera menuCamera;
-        public string nextLevelScene = "Level2";
+        public string nextLevelScene = TrailScene;
+        [Tooltip("Level 1 opens with the wake-up scene; the forest trail just fades in.")]
+        public bool wakeUpIntro = true;
+        [Tooltip("Big title shown when this scene starts (empty = none).")]
+        public string chapterTitle = "";
+        public string chapterSubtitle = "";
+
+        /// <summary>The walk from Level 1 to Mariam's lake level.</summary>
+        public const string TrailScene = "ForestTrail";
+        public const string LakeScene = "Level2";
 
         public GameState State { get; private set; } = GameState.MainMenu;
         public event Action<GameState> OnStateChanged;
@@ -86,7 +95,7 @@ namespace ForestEscape
             // The title screen is its own scene now, so the level always opens with the wake-up intro.
             bool quick = SkipMenuOnLoad;
             SkipMenuOnLoad = false;
-            if (!quick) SaveSystem.StartNewGame(); // coming from the title screen = a fresh run
+            if (!quick && wakeUpIntro) SaveSystem.StartNewGame(); // coming from the title screen = a fresh run
             GameUI.I?.SetFade(1f);
             StartCoroutine(IntroRoutine(quick));
         }
@@ -138,6 +147,17 @@ namespace ForestEscape
             SetCameras(menu: false);
             if (player != null && playerSpawn != null) player.Teleport(playerSpawn.position, playerSpawn.eulerAngles.y);
             AudioManager.I?.PlayAmbience();
+
+            if (!wakeUpIntro)
+            {
+                // later chapters: no wake-up, just open the eyes on the new place
+                if (ui != null) yield return ui.FadeTo(0f, 1.2f);
+                LevelTime = 0f;
+                SetState(GameState.Playing);
+                QuestManager.I?.Begin();
+                if (!string.IsNullOrEmpty(chapterTitle)) ui?.AnnounceArea(chapterTitle, chapterSubtitle);
+                yield break;
+            }
 
             // wake-up: lying on the ground looking at the canopy, eyes blink open, then sit up
             if (player != null) player.BeginWakeUp();

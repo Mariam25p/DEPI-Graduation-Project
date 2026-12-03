@@ -9,13 +9,13 @@ namespace ForestEscape
     {
         public const string RiddleTitle = "The Four Guardians";
         public const string RiddleText =
-            "<color=#8ff0e8><b>I.</b></color>  First, wake the <b>winged one</b> of sky and stone,\n" +
+            "<color=#f2c76b><b>I.</b></color>  First, wake the <b>winged one</b> of sky and stone,\n" +
             "who rides the <b>breath</b> no eye has known.\n\n" +
-            "<color=#8ff0e8><b>II.</b></color>  Then call the <b>mother of the river</b> deep,\n" +
+            "<color=#f2c76b><b>II.</b></color>  Then call the <b>mother of the river</b> deep,\n" +
             "who drinks the <b>rain</b> the dark clouds weep.\n\n" +
-            "<color=#8ff0e8><b>III.</b></color>  Third, greet the <b>face of stone</b> the earth has grown,\n" +
+            "<color=#f2c76b><b>III.</b></color>  Third, greet the <b>face of stone</b> the earth has grown,\n" +
             "where ancient <b>roots</b> embrace the stone.\n\n" +
-            "<color=#8ff0e8><b>IV.</b></color>  Last, rouse the <b>king with a mane of flame</b>,\n" +
+            "<color=#f2c76b><b>IV.</b></color>  Last, rouse the <b>king with a mane of flame</b>,\n" +
             "whose <b>fire</b> keeps the endless night tame.";
         public static readonly string[] Verses =
         {
@@ -341,6 +341,9 @@ namespace ForestEscape
                 pz.OnSolved += () => { _puzzlePhase = false; };
             }
             RefreshQuestCard();
+            // items carried over from the previous chapter
+            if (Has("map")) { _mapBtn.transform.parent.gameObject.SetActive(true); _mapBtn.gameObject.SetActive(true); StartCoroutine(UIKit.FadeGroup(_navGroup, 1f, 0.6f)); }
+            if (Has("compass") && _compassOn) StartCoroutine(UIKit.FadeGroup(_compassGroup, 1f, 0.6f));
         }
 
         IEnumerator AutoOpenRiddle()
@@ -409,12 +412,12 @@ namespace ForestEscape
             if (cur.title == "Gather Supplies")
             {
                 int have = Inventory.I != null ? Inventory.I.SuppliesCollected : 0;
-                _questObjective.text = $"◆  Gather supplies from the camp  <color=#8ff0e8>({have}/{ItemDB.SupplyCount})</color>";
+                _questObjective.text = $"◆  Gather supplies from the camp  <color=#f2c76b>({have}/{ItemDB.SupplyCount})</color>";
                 _suppliesRow.gameObject.SetActive(true);
             }
             else
             {
-                _questObjective.text = o != null ? $"◆  {o.text}<color=#8ff0e8>{o.ProgressText}</color>" : "";
+                _questObjective.text = o != null ? $"◆  {o.text}<color=#f2c76b>{o.ProgressText}</color>" : "";
                 _suppliesRow.gameObject.SetActive(false);
             }
             if (_journalOpen) RefreshJournal();
@@ -565,7 +568,7 @@ namespace ForestEscape
             // crosshair
             float cs = _promptVisible ? 22f : 12f;
             _crosshair.rectTransform.sizeDelta = Vector2.Lerp(_crosshair.rectTransform.sizeDelta, new Vector2(cs, cs), 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
-            _crosshair.color = _promptVisible ? new Color(0.55f, 1f, 0.95f, 0.95f) : new Color(1, 1, 1, 0.6f);
+            _crosshair.color = _promptVisible ? new Color(UIRes.Gold.r, UIRes.Gold.g, UIRes.Gold.b, 0.95f) : new Color(1, 1, 1, 0.6f);
 
             // puzzle panels
             bool solved = GuardianPuzzle.I != null && GuardianPuzzle.I.Solved;

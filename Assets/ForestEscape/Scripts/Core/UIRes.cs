@@ -14,6 +14,7 @@ namespace ForestEscape
         {
             { "panel_dark", new Vector4(48, 48, 48, 48) },
             { "panel_parchment", new Vector4(64, 64, 64, 64) },
+            { "panel_fail", new Vector4(64, 64, 64, 64) },
             { "button", new Vector4(46, 46, 46, 46) },
             { "button_fill", new Vector4(46, 46, 46, 46) },
             { "button_rim", new Vector4(46, 46, 46, 46) },

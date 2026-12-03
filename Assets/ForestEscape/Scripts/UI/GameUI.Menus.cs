@@ -177,26 +177,11 @@ namespace ForestEscape
             return true;
         }
 
-        // ------------------------------------------------------------------ game over
+        // ------------------------------------------------------------------ game over (red Fail card)
         void BuildGameOver()
         {
-            var root = UIKit.Rect("GameOver", _menuLayer).Stretch();
-            _gameOver = root.Group(0f, false);
-            var vig = UIKit.Img(root, "Vignette", "vignette", new Color(0.5f, 0.02f, 0.02f, 1f));
-            vig.preserveAspect = false; vig.rectTransform.Stretch(-100, -100, -100, -100);
-            var t = UIKit.Txt(root, "Title", "Game Over", UIRes.Title, 96, UIRes.Danger, TextAnchor.MiddleCenter);
-            t.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(1200, 120));
-            t.Shadowed(new Color(0, 0, 0, 0.9f), 4f);
-            var s = UIKit.Txt(root, "Sub", "Your strength fades... but the forest is not done with you yet.", UIRes.Italic, 28, UIRes.Ivory, TextAnchor.MiddleCenter);
-            s.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 80), new Vector2(1200, 40));
-            s.Shadowed(new Color(0, 0, 0, 0.9f));
-            var buttons = UIKit.Rect("Buttons", root);
-            buttons.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(380, 150));
-            var v = UIKit.VList(buttons, 14, null, TextAnchor.UpperCenter);
-            v.childForceExpandWidth = false; v.childControlWidth = false;
-            UIKit.Btn(buttons, "Restart", () => GameManager.I?.RestartLevel());
-            UIKit.Btn(buttons, "Main Menu", () => GameManager.I?.QuitToMainMenu());
-            root.gameObject.SetActive(false);
+            // Retry reloads only this level (Level 1 or the forest trail), not the whole game.
+            _gameOver = FailCard.Build(_menuLayer, () => GameManager.I?.RestartLevel(), () => GameManager.I?.QuitToMainMenu());
         }
 
         void ShowGameOver(bool on)

@@ -12,6 +12,9 @@ EditorBuildSettings:
     path: Assets/ForestEscape/Scenes/Level1.unity
     guid: 44f2c3d23b5fc38439eb690933249ca9
   - enabled: 1
+    path: Assets/ForestEscape/Scenes/ForestTrail.unity
+    guid: 8620c52d55f787f4e94336caf2fd2387
+  - enabled: 1
     path: Assets/Scenes/Level2.unity
     guid: a314c650619a9b444bac4e287780e7b3
   - enabled: 1
