@@ -5,6 +5,8 @@ public class Interactor : MonoBehaviour
 {
     public float range = 3.2f;
     public string promptPrefix = "[E]  ";
+    [Tooltip("Third-person: the character. The reach is measured from the character, not the camera.")]
+    public Transform player;
 
     void Update()
     {
@@ -15,8 +17,16 @@ public class Interactor : MonoBehaviour
         }
 
         Interactable target = null;
-        if (Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, range, ~0, QueryTriggerInteraction.Collide))
-            target = hit.collider.GetComponentInParent<Interactable>();
+        float reach = range;
+        if (player) reach += Vector3.Dot(player.position + Vector3.up * 1.2f - transform.position, transform.forward);
+        var hits = Physics.RaycastAll(transform.position, transform.forward, Mathf.Max(reach, range), ~0, QueryTriggerInteraction.Collide);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        foreach (var h in hits)
+        {
+            if (player && h.collider.transform.IsChildOf(player)) continue;   // skip the character itself
+            target = h.collider.GetComponentInParent<Interactable>();
+            break;
+        }
         if (target != null && !target.CanInteract) target = null;
 
         LevelHUD.SetPrompt(target != null ? promptPrefix + target.prompt : null);

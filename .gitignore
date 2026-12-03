@@ -42,3 +42,7 @@ UpgradeLog.htm
 /Assets/TutorialInfo/
 /Assets/TutorialInfo.meta
 /Assets/Readme.asset*
+
+# Test scene used only to try the team character (big copy of Level2)
+/Assets/Scenes/CharacterTest.unity
+/Assets/Scenes/CharacterTest.unity.meta
