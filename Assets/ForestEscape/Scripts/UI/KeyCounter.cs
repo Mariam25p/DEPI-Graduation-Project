@@ -13,7 +13,7 @@ namespace ForestEscape
         {
             var panel = UIKit.Panel(parent, "KeyCounter");
             panel.raycastTarget = false;
-            panel.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(236, 70));
+            panel.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(150, -24), new Vector2(236, 70));
             var icon = UIKit.Img(panel.transform, "Key", "icon_key", Color.white);
             icon.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(50, 50));
             var label = UIKit.Txt(panel.transform, "Label", "KEYS", UIRes.Title, 15, new Color(UIRes.Gold.r, UIRes.Gold.g, UIRes.Gold.b, 0.8f), TextAnchor.LowerLeft);

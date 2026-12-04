@@ -57,6 +57,7 @@ namespace ForestEscape
         Text _questTitle, _questObjective, _navDist, _navName, _keyCounter, _promptText, _toastText;
         CanvasGroup _promptGroup, _toastGroup, _complete;
         bool _keySaved;
+        LevelBar.Refs _levelBar;
         Image _navRing, _damage;
         RectTransform _dial, _needleRoot;
         CanvasGroup _hudGroup, _failCard;
@@ -178,6 +179,7 @@ namespace ForestEscape
 
             // top-centre: keys of the whole game, top-right: pause
             _keyCounter = KeyCounter.Build(_hudRoot);
+            _levelBar = LevelBar.Build(_hudRoot);
             var tr = UIKit.Rect("TopRight", _hudRoot);
             tr.Place(new Vector2(1, 1), new Vector2(-30, -26), new Vector2(68, 96));
             var pause = UIKit.IconBtn(tr, "icon_pause", () => { if (_hud != null) _hud.Pause(); }, 68);
@@ -354,6 +356,7 @@ namespace ForestEscape
                 if (!_keySaved) { _keySaved = true; SaveSystem.SetKey(2); SaveSystem.SetLevelReached(3); StartCoroutine(ShowComplete()); }
             }
             KeyCounter.Set(_keyCounter, SaveSystem.KeyCount);
+            LevelBar.Set(_levelBar, 2);
 
             // mirror Mariam's prompt and toast in the game's style
             if (_hud != null)

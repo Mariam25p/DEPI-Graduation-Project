@@ -6,7 +6,7 @@ namespace ForestEscape
 {
     public partial class GameUI
     {
-        public enum Win { None, Inventory, Map, Journal, Riddle }
+        public enum Win { None, Inventory, Map, Journal, Riddle, GateRiddle }
         Win _open = Win.None;
         bool _invOpen => _open == Win.Inventory;
         bool _journalOpen => _open == Win.Journal;
@@ -39,6 +39,7 @@ namespace ForestEscape
             BuildMapWindow();
             BuildJournalWindow();
             BuildRiddleWindow();
+            BuildGateRiddleWindow();
         }
 
         RectTransform Window(string id, string title, Vector2 size, out CanvasGroup group, string subtitle = null)
@@ -101,7 +102,7 @@ namespace ForestEscape
 
         public void CloseAllWindows(bool resumeGame)
         {
-            foreach (var g in new[] { _invWin, _mapWin, _journalWin, _riddleWin })
+            foreach (var g in new[] { _invWin, _mapWin, _journalWin, _riddleWin, _gateWin })
             {
                 if (g == null) continue;
                 g.alpha = 0f; g.interactable = g.blocksRaycasts = false;
@@ -120,6 +121,7 @@ namespace ForestEscape
                 case Win.Map: return _mapWin;
                 case Win.Journal: return _journalWin;
                 case Win.Riddle: return _riddleWin;
+                case Win.GateRiddle: return _gateWin;
             }
             return null;
         }

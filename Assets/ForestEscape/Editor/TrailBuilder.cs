@@ -75,11 +75,12 @@ namespace ForestEscape.EditorTools
             BuildLake(env);
             Progress("Lake gate", 0.45f);
             var gate = BuildGate(env);
+            var riddle = BuildRiddleStone(env);
             Progress("Forest", 0.6f);
             BuildForest(env);
             BuildWalls(env);
             Progress("Player and game systems", 0.9f);
-            BuildGameSystems(gate);
+            BuildGameSystems(gate, riddle);
 
             Progress("Saving", 0.97f);
             EditorSceneManager.MarkSceneDirty(scene);
@@ -279,7 +280,7 @@ namespace ForestEscape.EditorTools
             if (moteMat == null) moteMat = Transparent("FX_Mote", AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "sparkle.png"), Color.white, true, true);
             Particles("PortalMotes", visual, center, moteMat, new Color(1f, 0.85f, 0.5f), new Color(0.6f, 1f, 0.95f),
                 10f, 3f, 0.3f, 0.12f, 60, ParticleSystemShapeType.Box, new Vector3(pw, ph, 0.8f), 0.5f);
-            PointLight("PortalLight", arch.transform, center + Vector3.back * 1.5f, new Color(1f, 0.85f, 0.55f), 8f, 14f);
+            PointLight("PortalLight", visual, center + Vector3.back * 1.5f, new Color(1f, 0.85f, 0.55f), 8f, 14f);
 
             // solid pillars and lintel around the doorway (same as Level 1)
             float openTop = center.y + ph * 0.5f;
@@ -299,9 +300,72 @@ namespace ForestEscape.EditorTools
             pbc.size = new Vector3(pw * 1.1f, 4f, Mathf.Max(2f, D));
             var sg = pass.AddComponent<SceneGate>();
             sg.radius = Mathf.Max(3.2f, pw * 0.75f); // walking up to the glowing doorway is enough
+            // sealed until the riddle is solved: no glow, and an invisible door in the opening
+            var sealedDoor = new GameObject("SealedDoor");
+            sealedDoor.transform.SetParent(arch.transform, false);
+            sealedDoor.transform.position = center;
+            sealedDoor.transform.rotation = Quaternion.identity;
+            var seal = sealedDoor.AddComponent<BoxCollider>();
+            seal.size = new Vector3(pw * 1.1f, ph, 0.6f);
+            sg.locked = true;
+            sg.portalVisual = visual.gameObject;
+            sg.blocker = seal;
+            _gate = sg;
             sg.sceneName = GameManager.LakeScene;
             sg.swirl = swirl.transform;
             return arch.transform;
+        }
+
+        static SceneGate _gate;
+
+        /// <summary>A rune stone in front of the arch. Reading it opens the riddle; the right answer wakes the gate.</summary>
+        static Transform BuildRiddleStone(Transform env)
+        {
+            Vector2 xz = GateXZ + new Vector2(-4.5f, -5.5f);
+            Vector3 P = OnGround(xz);
+            var root = new GameObject("Riddle Stone");
+            root.transform.SetParent(env, false);
+            root.transform.position = P;
+            Vector3 toSpawn = new Vector3(SpawnXZ.x - xz.x, 0, SpawnXZ.y - xz.y);
+            root.transform.rotation = Quaternion.LookRotation(toSpawn.normalized, Vector3.up);
+            var stone = AssetDatabase.LoadAssetAtPath<Material>(H + "Materials/Rock01A.mat");
+            if (stone == null) stone = Lit("Trail_Stone", new Color(0.55f, 0.55f, 0.52f), Color.black, 0.15f);
+            var slab = Primitive(PrimitiveType.Cube, "Slab", root.transform, P + Vector3.up * 0.75f, new Vector3(1.3f, 1.5f, 0.45f), stone, true);
+            slab.transform.rotation = root.transform.rotation * Quaternion.Euler(-8f, 0, 0);
+            Primitive(PrimitiveType.Cube, "Base", root.transform, P + Vector3.up * 0.12f, new Vector3(1.8f, 0.25f, 1.0f), stone, true).transform.rotation = root.transform.rotation;
+            // glowing rune on the face of the stone
+            var runeMat = AssetDatabase.LoadAssetAtPath<Material>(GenMats + "/FX_GatePortal.mat");
+            var rune = Primitive(PrimitiveType.Quad, "Rune", root.transform, Vector3.zero, new Vector3(0.9f, 0.9f, 1f), runeMat);
+            rune.transform.position = P + Vector3.up * 0.95f + root.transform.forward * 0.26f;
+            rune.transform.rotation = root.transform.rotation * Quaternion.Euler(-8f, 180f, 0);
+            PointLight("RuneLight", root.transform, P + Vector3.up * 1.2f + root.transform.forward * 0.8f, new Color(1f, 0.85f, 0.55f), 2.5f, 5f);
+            // floating "?" marker like the quest markers in Level 1
+            var m = new GameObject("Marker");
+            m.transform.SetParent(root.transform, true);
+            m.transform.position = P + Vector3.up * 2.4f;
+            m.transform.localScale = Vector3.one * 0.45f;
+            m.layer = 2;
+            var glow = new GameObject("Glow");
+            glow.transform.SetParent(m.transform, false);
+            glow.transform.localScale = Vector3.one * 1.9f;
+            var gsr = glow.AddComponent<SpriteRenderer>();
+            gsr.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "glow.png");
+            gsr.color = new Color(1f, 0.85f, 0.45f, 0.75f);
+            var ic = new GameObject("Icon");
+            ic.transform.SetParent(m.transform, false);
+            var sr = ic.AddComponent<SpriteRenderer>();
+            sr.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "marker.png");
+            sr.sortingOrder = 1;
+            m.AddComponent<FloatingMarker>().hideWhenCloserThan = 1.2f;
+
+            var bc = root.AddComponent<BoxCollider>();
+            bc.center = new Vector3(0, 0.8f, 0);
+            bc.size = new Vector3(1.6f, 1.7f, 1.0f);
+            var gr = root.AddComponent<GateRiddle>();
+            gr.displayName = "Riddle Stone";
+            gr.verb = "Read";
+            gr.gate = _gate;
+            return root.transform;
         }
 
         static void Box(Transform parent, string name, Vector3 center, Vector3 size)
@@ -421,7 +485,7 @@ namespace ForestEscape.EditorTools
         }
 
         // ------------------------------------------------------------------ player & systems (same as Level 1)
-        static void BuildGameSystems(Transform gate)
+        static void BuildGameSystems(Transform gate, Transform riddle)
         {
             var sys = new GameObject("--- GAME ---").transform;
             var spawn = new GameObject("PlayerSpawn").transform;
@@ -477,6 +541,7 @@ namespace ForestEscape.EditorTools
             var qm = mgr.AddComponent<QuestManager>();
             qm.chapter = 2;
             qm.lakeTarget = gate;
+            qm.riddleTarget = riddle;
             var inv = mgr.AddComponent<Inventory>();
             inv.startingItems = new[] { "map", "compass", "lantern", "backpack", "tent", "key" };
             mgr.AddComponent<AudioManager>();

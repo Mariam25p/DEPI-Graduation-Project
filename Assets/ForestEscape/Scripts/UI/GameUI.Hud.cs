@@ -78,6 +78,7 @@ namespace ForestEscape
         bool _compassOn = true;
         // keys collected in the whole game (top centre)
         Text _keyCounter;
+        LevelBar.Refs _levelBar;
         // markers
         Image _screenMarker;
         Text _screenMarkerDist;
@@ -201,6 +202,7 @@ namespace ForestEscape
 
             // ---------------- top-centre: magic keys collected (x / 3)
             _keyCounter = KeyCounter.Build(_hudLayer);
+            _levelBar = LevelBar.Build(_hudLayer);
 
             // ---------------- screen-space quest marker
             _screenMarker = UIKit.Img(_hudLayer, "QuestMarker", "marker", Color.white);
@@ -573,6 +575,7 @@ namespace ForestEscape
             // keys: saved keys + the Level 1 key while it is still only in the backpack
             int keys = SaveSystem.KeyCount + (Has("key") && !SaveSystem.HasKey(1) ? 1 : 0);
             KeyCounter.Set(_keyCounter, keys);
+            LevelBar.Set(_levelBar, QuestManager.I != null && QuestManager.I.chapter >= 2 ? 2 : 1);
 
             // crosshair
             float cs = _promptVisible ? 22f : 12f;

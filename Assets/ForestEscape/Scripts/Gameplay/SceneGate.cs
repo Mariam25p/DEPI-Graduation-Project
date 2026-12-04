@@ -15,13 +15,49 @@ namespace ForestEscape
         public Transform swirl;
         [Tooltip("Also enter when the player is this close to the gate centre or has walked past it (metres, 0 = trigger only).")]
         public float radius = 0f;
+
+        [Header("Locked until a riddle is solved")]
+        public bool locked;
+        public GameObject portalVisual;
+        public Collider blocker;
         bool _entered;
         Transform _player;
+
+        void Start()
+        {
+            if (locked)
+            {
+                if (portalVisual) portalVisual.SetActive(false);
+                if (blocker) blocker.enabled = true;
+            }
+        }
+
+        /// <summary>Opens the gate: the doorway lights up and can be walked through.</summary>
+        public void Unlock()
+        {
+            if (!locked) return;
+            locked = false;
+            if (blocker) blocker.enabled = false;
+            AudioManager.I?.PlaySfx("gate");
+            if (portalVisual) StartCoroutine(Grow());
+        }
+
+        IEnumerator Grow()
+        {
+            portalVisual.SetActive(true);
+            var t = portalVisual.transform;
+            for (float k = 0f; k < 1f; k += Time.deltaTime / 1.5f)
+            {
+                t.localScale = Vector3.one * Mathf.SmoothStep(0.001f, 1f, k);
+                yield return null;
+            }
+            t.localScale = Vector3.one;
+        }
 
         void Update()
         {
             if (swirl) swirl.Rotate(0f, 0f, 70f * Time.deltaTime, Space.Self);
-            if (_entered || radius <= 0f) return;
+            if (locked || _entered || radius <= 0f) return;
             if (_player == null)
             {
                 var p = FindFirstObjectByType<FirstPersonController>();
@@ -39,7 +75,7 @@ namespace ForestEscape
 
         void OnTriggerEnter(Collider other)
         {
-            if (_entered || other.GetComponentInParent<FirstPersonController>() == null) return;
+            if (locked || _entered || other.GetComponentInParent<FirstPersonController>() == null) return;
             _entered = true;
             StartCoroutine(Go());
         }

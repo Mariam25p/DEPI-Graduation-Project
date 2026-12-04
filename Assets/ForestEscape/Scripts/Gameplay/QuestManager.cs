@@ -47,6 +47,7 @@ namespace ForestEscape
         [Header("Chapter (1 = Level 1, 2 = forest trail to the lake)")]
         public int chapter = 1;
         public Transform lakeTarget;
+        public Transform riddleTarget;
 
         public Quest Current { get; private set; }
         public readonly List<Quest> Completed = new List<Quest>();
@@ -93,7 +94,9 @@ namespace ForestEscape
                 if (stage != 0) return null;
                 q.title = "The Path to the Lake";
                 q.description = "The key of the four guardians hums in your pocket. Beyond the forest a crystal lake is waiting. Follow the compass along the old trail.";
-                q.objectives.Add(new Objective { id = "lake_reached", text = "Follow the compass to the lake", target = lakeTarget, targetName = "Crystal Lake" });
+                if (riddleTarget != null)
+                    q.objectives.Add(new Objective { id = "gate_riddle", text = "Solve the riddle of the Lake Gate (press E)", target = riddleTarget, targetName = "Riddle Stone" });
+                q.objectives.Add(new Objective { id = "lake_reached", text = "Step through the gate to the lake", target = lakeTarget, targetName = "Crystal Lake" });
                 return q;
             }
             switch (stage)
