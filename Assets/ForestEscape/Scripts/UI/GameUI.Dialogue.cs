@@ -75,6 +75,41 @@ namespace ForestEscape
             _thoughtText.rectTransform.Stretch(28, 8, 28, 8);
             _thoughtText.Shadowed(new Color(0, 0, 0, 0.7f));
             _thoughtGroup = th.Group(0f, false);
+
+            // ---- "night falls in ..." timer (top centre)
+            var tp = UIKit.Panel(_hudLayer, "NightTimer");
+            tp.raycastTarget = false;
+            tp.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(520, 72));
+            _timerIcon = UIKit.Img(tp.transform, "Icon", "glow", new Color(1f, 0.75f, 0.35f));
+            _timerIcon.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(48, 0), new Vector2(54, 54));
+            _timerText = UIKit.Txt(tp.transform, "Text", "", UIRes.Title, 28, UIRes.GoldBright, TextAnchor.MiddleCenter);
+            _timerText.rectTransform.Stretch(80, 4, 20, 4);
+            _timerText.Shadowed(new Color(0, 0, 0, 0.7f));
+            _timerFill = UIKit.Img(tp.transform, "Fill", "white", new Color(1f, 0.78f, 0.4f, 0.85f));
+            _timerFill.preserveAspect = false;
+            _timerFill.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(440, 5));
+            _timerGroup = tp.Group(0f, false);
+        }
+
+        CanvasGroup _timerGroup;
+        Text _timerText;
+        Image _timerIcon, _timerFill;
+
+        /// <summary>Shows the countdown pill. k = 0..1 how much time is left; night = moon colours.</summary>
+        public void SetTimer(string text, float k, bool night)
+        {
+            if (_timerGroup == null) return;
+            _timerGroup.alpha = Mathf.MoveTowards(_timerGroup.alpha, 1f, Time.unscaledDeltaTime * 4f);
+            _timerText.text = text;
+            Color c = night ? new Color(0.62f, 0.75f, 1f) : new Color(1f, 0.75f, 0.35f);
+            _timerIcon.color = c;
+            _timerFill.color = new Color(c.r, c.g, c.b, 0.85f);
+            _timerFill.rectTransform.sizeDelta = new Vector2(440f * Mathf.Clamp01(k), 5f);
+        }
+
+        public void HideTimer()
+        {
+            if (_timerGroup != null) StartCoroutine(UIKit.FadeGroup(_timerGroup, 0f, 0.5f));
         }
 
         /// <summary>The girl thinks out loud and the player picks what she does.</summary>

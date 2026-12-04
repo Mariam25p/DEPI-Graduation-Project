@@ -51,6 +51,11 @@ namespace ForestEscape
         string _targetName;
         float _targetStart = 1f;
 
+        Vector3 _startPos;
+        Quaternion _startRot;
+        Transform _exit;
+        bool _exitArmed, _leaving;
+
         // UI
         RectTransform _hudRoot;
         readonly Image[] _heartImgs = new Image[MaxHearts];
@@ -82,11 +87,13 @@ namespace ForestEscape
                 // our Level Complete card (same as Level 1) replaces hers
                 if (_hud.completePanel) _hud.completePanel.gameObject.SetActive(false);
                 _hud.completePanel = null;
+                _hud.completeDelay = 1e6f; // her delayed "complete" (which blocks the player) never fires
                 // her prompt and toasts keep working but are drawn by our HUD in the game's style
                 if (_hud.promptRoot) _hud.promptRoot.transform.localScale = Vector3.zero;
                 if (_hud.toastGroup) _hud.toastGroup.transform.localScale = Vector3.zero;
             }
             if (_gem != null) TurnGemIntoKey();
+            if (_player != null) { _startPos = _player.position; _startRot = _player.rotation; }
             BuildUI();
         }
 
@@ -210,6 +217,8 @@ namespace ForestEscape
             _toastText.Shadowed(new Color(0, 0, 0, 0.6f));
             _toastGroup = toast.Group(0f, false);
 
+            BuildOrderStrip();
+
             _damage = UIKit.Img(_hudRoot, "DamageFlash", "vignette", new Color(0.8f, 0.05f, 0.05f, 0f));
             _damage.preserveAspect = false;
             _damage.rectTransform.Stretch(-100, -100, -100, -100);
@@ -218,7 +227,10 @@ namespace ForestEscape
             var top = MakeCanvas("Level2_Fail", 100);
             _failCard = FailCard.Build(top, Retry, MainMenu);
             _complete = BuildCompleteCard(top);
-            _keyCard = BuildKeyCard(top);
+            _black = UIKit.Img(top, "Fade", "white", new Color(0, 0, 0, 0f));
+            _black.preserveAspect = false;
+            _black.raycastTarget = false;
+            _black.rectTransform.Stretch(-10, -10, -10, -10);
         }
 
         /// <summary>"Level 2 Completed" card, the same design as Level 1's.</summary>
@@ -240,7 +252,7 @@ namespace ForestEscape
             var list = UIKit.Rect("Results", card.transform);
             list.Place(new Vector2(0.5f, 1), new Vector2(0, -440), new Vector2(520, 140));
             UIKit.VList(list, 8);
-            foreach (var line in new[] { "Stones awakened", "Key of the Lake obtained" })
+            foreach (var line in new[] { "Stones awakened in the right order", "You found the Key of the Lake" })
             {
                 var row = UIKit.Rect("Row", list);
                 UIKit.HList(row, 12);
@@ -255,7 +267,7 @@ namespace ForestEscape
             buttons.Place(new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(640, 64));
             var h = UIKit.HList(buttons, 20, null, TextAnchor.MiddleCenter);
             h.childControlWidth = false; h.childControlHeight = false;
-            UIKit.Btn(buttons, "Continue", ContinueToRest, 300, 62);
+            UIKit.Btn(buttons, "Continue", CloseComplete, 300, 62);
             UIKit.Btn(buttons, "Main Menu", MainMenu, 300, 62);
             root.gameObject.SetActive(false);
             return group;
@@ -263,66 +275,159 @@ namespace ForestEscape
 
         Text _completeKeys;
 
-        CanvasGroup _keyCard;
-        Text _keyCardCount;
-        bool _keyCardOpen;
+        Image _black;
+        bool _completeOpen;
 
-        /// <summary>"You found the Key of the Lake!" — shown first, before the Level Complete card.</summary>
-        CanvasGroup BuildKeyCard(Transform parent)
-        {
-            var root = UIKit.Rect("KeyFound", parent).Stretch();
-            var group = root.Group(0f, false);
-            var dim = UIKit.Img(root, "Dim", "vignette", Color.white, true);
-            dim.preserveAspect = false;
-            dim.rectTransform.Stretch(-150, -150, -150, -150);
-            var card = UIKit.Panel(root, "Card", "panel_parchment");
-            card.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720, 620));
-            UIKit.Img(card.transform, "Halo", "glow", new Color(1f, 0.8f, 0.35f, 0.9f)).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(330, 330));
-            UIKit.Img(card.transform, "Key", "icon_key", Color.white).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(210, 210));
-            UIKit.Txt(card.transform, "Small", "NEW KEY FOUND", UIRes.Title, 24, UIRes.Gold, TextAnchor.MiddleCenter).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -312), new Vector2(640, 34));
-            UIKit.Txt(card.transform, "Title", "Key of the Lake", UIRes.Title, 52, UIRes.Ink, TextAnchor.MiddleCenter).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -360), new Vector2(640, 64));
-            _keyCardCount = UIKit.Txt(card.transform, "Count", "", UIRes.Title, 30, UIRes.Warm, TextAnchor.MiddleCenter);
-            _keyCardCount.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -420), new Vector2(640, 40));
-            var b = UIKit.Btn(card.transform, "Continue", () => _keyCardOpen = false, 300, 62);
-            b.GetComponent<RectTransform>().Place(new Vector2(0.5f, 0), new Vector2(0, 44), new Vector2(300, 62));
-            root.gameObject.SetActive(false);
-            return group;
-        }
-
+        /// <summary>Taking the key ends Level 2 right away: the card says so and Level 2 gets its tick.</summary>
         IEnumerator ShowComplete()
         {
-            float delay = _hud != null ? _hud.completeDelay : 1.8f;
-            yield return new WaitForSeconds(delay + 0.1f);
+            yield return new WaitForSecondsRealtime(0.9f);
+            if (_completeKeys) _completeKeys.text = $"Magic Keys   {SaveSystem.KeyCount} / {SaveSystem.TotalKeys}";
             global::FirstPersonController.InputBlocked = true;
             global::FirstPersonController.LockCursor(false);
-
-            // 1) the key card
-            _keyCardCount.text = $"Magic Keys   {SaveSystem.KeyCount} / {SaveSystem.TotalKeys}";
-            _keyCardOpen = true;
-            yield return UIKit.FadeGroup(_keyCard, 1f, 0.5f);
-            while (_keyCardOpen) yield return null;
-            yield return UIKit.FadeGroup(_keyCard, 0f, 0.3f);
-            _keyCard.gameObject.SetActive(false);
-
-            // 2) the level bar ticks Level 2 (visible for a moment), then the Level Complete card
-            yield return new WaitForSecondsRealtime(1.2f);
-            if (_completeKeys) _completeKeys.text = $"Magic Keys   {SaveSystem.KeyCount} / {SaveSystem.TotalKeys}";
+            _completeOpen = true;
             yield return UIKit.FadeGroup(_complete, 1f, 0.6f);
         }
 
-        void ContinueToRest()
+        /// <summary>Continue: the card closes and she can walk again; the compass leads back to the forest path.</summary>
+        void CloseComplete()
         {
-            Time.timeScale = 1f;
-            global::FirstPersonController.InputBlocked = false;
-            if (Application.CanStreamedLevelBeLoaded(GameManager.Rest2Scene)) SceneManager.LoadScene(GameManager.Rest2Scene);
-            else MainMenu();
-        }
-
-        void KeepExploring()
-        {
+            if (!_completeOpen) return;
+            _completeOpen = false;
             _complete.Show(false);
             _complete.gameObject.SetActive(false);
-            if (_hud != null) _hud.KeepExploring();
+            Time.timeScale = 1f;
+            global::FirstPersonController.InputBlocked = false;
+            global::FirstPersonController.LockCursor(true);
+            if (Application.CanStreamedLevelBeLoaded(GameManager.Rest2Scene))
+            {
+                MakeExit();
+                SetStage(4);
+                LevelHUD.Toast("Follow the compass back to the forest path.");
+            }
+        }
+
+        /// <summary>A glowing light where she came in: walking into it leads on to the forest (the next rest).</summary>
+        void MakeExit()
+        {
+            if (_exit != null) return;
+            var go = new GameObject("ForestPathExit");
+            _exit = go.transform;
+            Vector3 p = _startPos;
+            if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out var hit, 20f, ~0, QueryTriggerInteraction.Ignore)) p = hit.point;
+            _exit.position = p;
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point; l.color = new Color(1f, 0.82f, 0.45f); l.intensity = 6f; l.range = 9f;
+            var glow = new GameObject("Glow");
+            glow.transform.SetParent(_exit, false);
+            glow.transform.localPosition = Vector3.up * 1.4f;
+            var sr = glow.AddComponent<SpriteRenderer>();
+            sr.sprite = UIRes.Sprite("portal_swirl") ?? UIRes.Sprite("glow");
+            sr.color = new Color(1f, 0.85f, 0.5f, 0.9f);
+            var sz = sr.sprite != null ? sr.sprite.bounds.size : Vector3.one;
+            glow.transform.localScale = new Vector3(2.4f / Mathf.Max(0.01f, sz.x), 2.8f / Mathf.Max(0.01f, sz.y), 1f);
+            _exitGlow = glow.transform;
+        }
+
+        Transform _exitGlow;
+
+        void UpdateExit()
+        {
+            if (_exit == null || _player == null || _leaving) return;
+            if (_exitGlow != null)
+            {
+                var cam = Camera.main;
+                if (cam != null) _exitGlow.rotation = Quaternion.LookRotation(_exitGlow.position - cam.transform.position);
+                _exitGlow.Rotate(0, 0, Time.time * 40f % 360f, Space.Self);
+            }
+            Vector3 d = _player.position - _exit.position;
+            float dist = new Vector2(d.x, d.z).magnitude;
+            if (dist > 5f) _exitArmed = true;
+            if (_exitArmed && dist < 2.2f) StartCoroutine(Leave());
+        }
+
+        IEnumerator Leave()
+        {
+            _leaving = true;
+            global::FirstPersonController.InputBlocked = true;
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 1.2f)
+            {
+                _black.color = new Color(0, 0, 0, t);
+                yield return null;
+            }
+            _black.color = Color.black;
+            global::FirstPersonController.InputBlocked = false;
+            SceneManager.LoadScene(GameManager.Rest2Scene);
+        }
+
+        // ------------------------------------------------------------------ stone order (from the explorer's note)
+        CanvasGroup _orderGroup;
+        Image[] _orderGems;
+        Image[] _orderChecks;
+
+        void BuildOrderStrip()
+        {
+            var colors = new System.Collections.Generic.List<(string name, Color col)>();
+            if (_note != null && !string.IsNullOrEmpty(_note.body))
+            {
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(_note.body, @"<color=(#[0-9A-Fa-f]{6})>\s*(?:<b>)?\s*([A-Za-z]+)"))
+                {
+                    ColorUtility.TryParseHtmlString(m.Groups[1].Value, out var c);
+                    colors.Add((m.Groups[2].Value.ToUpperInvariant(), c));
+                }
+            }
+            if (colors.Count == 0 && _puzzle != null && _puzzle.order != null)
+                foreach (var st in _puzzle.order) colors.Add(("STONE", st != null && st.glow ? st.glow.color : Color.white));
+            if (colors.Count == 0) return;
+
+            var strip = UIKit.Panel(_hudRoot, "StoneOrder");
+            strip.raycastTarget = false;
+            strip.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -200), new Vector2(180 + colors.Count * 214, 84));
+            var h = UIKit.HList(strip.transform, 10, new RectOffset(22, 22, 8, 8), TextAnchor.MiddleCenter);
+            h.childControlWidth = false; h.childControlHeight = false;
+            UIKit.Txt(strip.transform, "Label", "STONE ORDER", UIRes.Title, 20, UIRes.Gold, TextAnchor.MiddleCenter).Layout(140, 60).GetComponent<RectTransform>().sizeDelta = new Vector2(140, 60);
+            _orderGems = new Image[colors.Count];
+            _orderChecks = new Image[colors.Count];
+            for (int i = 0; i < colors.Count; i++)
+            {
+                var cell = UIKit.Rect("Gem" + i, strip.transform);
+                cell.sizeDelta = new Vector2(204, 64);
+                cell.Layout(204, 64);
+                var gem = UIKit.Img(cell, "Gem", "white", colors[i].col);
+                gem.preserveAspect = false;
+                gem.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(30, 0), new Vector2(30, 30));
+                gem.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
+                gem.Outlined(new Color(1f, 0.95f, 0.8f, 0.9f), 2f);
+                _orderGems[i] = gem;
+                var num = UIKit.Txt(cell, "Text", (i + 1) + ". " + colors[i].name, UIRes.Title, 22, Color.Lerp(colors[i].col, Color.white, 0.45f));
+                num.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(56, 0), new Vector2(124, 40));
+                num.rectTransform.pivot = new Vector2(0, 0.5f);
+                num.Shadowed(new Color(0, 0, 0, 0.8f));
+                var chk = UIKit.Img(cell, "Check", "icon_check", Color.white);
+                chk.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(30, 0), new Vector2(34, 34));
+                chk.gameObject.SetActive(false);
+                _orderChecks[i] = chk;
+                if (i < colors.Count - 1)
+                {
+                    var arrow = UIKit.Txt(cell, "Arrow", "›", UIRes.Title, 34, UIRes.Gold, TextAnchor.MiddleCenter);
+                    arrow.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-2, 2), new Vector2(20, 50));
+                }
+            }
+            _orderGroup = strip.Group(0f, false);
+        }
+
+        void UpdateOrderStrip()
+        {
+            if (_orderGroup == null) return;
+            bool show = (_stage == 0 || _stage == 1) && !_failed;
+            _orderGroup.alpha = Mathf.MoveTowards(_orderGroup.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 3f);
+            if (_puzzle == null || _puzzle.order == null) return;
+            for (int i = 0; i < _orderChecks.Length; i++)
+            {
+                bool lit = i < _puzzle.order.Length && _puzzle.order[i] != null && _puzzle.order[i].IsLit;
+                _orderChecks[i].gameObject.SetActive(lit);
+                _orderGems[i].enabled = !lit;
+            }
         }
 
         RectTransform MakeCanvas(string name, int order)
@@ -359,13 +464,16 @@ namespace ForestEscape
                     Objective("Read the old note", _note.transform, "Old Note"); break;
                 case 1:
                     if (_puzzle == null) { SetStage(2); return; }
-                    Objective("Press the stones in the right order", PuzzleCenter(), "Stone Circle"); break;
+                    Objective("Press the stones in the colour order shown above (E)", PuzzleCenter(), "Stone Circle"); break;
                 case 2:
                     if (_gem == null) { SetStage(3); return; }
                     Objective("Take the " + _gem.gemName, _gem.transform, _gem.gemName); break;
+                case 4:
+                    _questTitle.text = "Into the Forest";
+                    Objective("Walk back to the forest path", _exit, "Forest Path"); break;
                 default:
-                    _questTitle.text = "Chapter Complete";
-                    Objective("", null, ""); break;
+                    _questTitle.text = "Level 2 Complete";
+                    Objective("You have the Key of the Lake!", null, ""); break;
             }
         }
 
@@ -396,6 +504,11 @@ namespace ForestEscape
             if (_hud != null && !_noteRead && _hud.notePanel != null && _hud.notePanel.gameObject.activeSelf) _noteRead = true;
             if (_stage == 0 && _noteRead) SetStage(1);
             if (_stage == 1 && _puzzle != null && _puzzle.Solved) SetStage(2);
+#if UNITY_EDITOR
+            // editor-only test shortcut: F9 = pretend the key was taken
+            if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f9Key.wasPressedThisFrame && _stage < 3)
+            { _stage = 2; if (_gem != null) _gem.gameObject.SetActive(false); }
+#endif
             if (_stage == 2 && _gem != null && !_gem.gameObject.activeInHierarchy)
             {
                 SetStage(3);
@@ -427,6 +540,11 @@ namespace ForestEscape
             }
 
             UpdateNav();
+            UpdateOrderStrip();
+            UpdateExit();
+            if (_completeOpen && UnityEngine.InputSystem.Keyboard.current != null &&
+                (UnityEngine.InputSystem.Keyboard.current.enterKey.wasPressedThisFrame || UnityEngine.InputSystem.Keyboard.current.spaceKey.wasPressedThisFrame))
+                CloseComplete();
             bool panelOpen = _hud != null && ((_hud.pausePanel && _hud.pausePanel.gameObject.activeSelf) ||
                                               (_hud.completePanel && _hud.completePanel.gameObject.activeSelf));
             _hudGroup.alpha = Mathf.MoveTowards(_hudGroup.alpha, panelOpen || _failed ? 0f : 1f, Time.unscaledDeltaTime * 4f);

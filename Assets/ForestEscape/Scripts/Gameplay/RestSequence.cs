@@ -57,20 +57,30 @@ namespace ForestEscape
             while (gm == null || gm.player == null) { gm = GameManager.I; yield return null; }
             var player = gm.player.transform;
 
-            // 1) walk for a while in daylight
+            // 1) a short walk in daylight, with a warning and a countdown to the night
+            while (!Playing) yield return null;
+            GameUI.I?.Toast("Night is coming", "Find a safe place to camp before it gets dark.", "icon_tent");
             float walked = 0f;
-            Vector3 last = player.position;
+            bool warned = false;
             while (walked < walkBeforeDusk)
             {
-                if (Playing) walked += Time.deltaTime; // time spent walking around (menus and windows do not count)
-                last = player.position;
+                if (Playing) walked += Time.deltaTime; // menus and windows do not count
+                if (!warned && walked > 1.5f) { warned = true; GameUI.I?.ShowThought("The sun is setting... night will fall soon.", 4f); }
+                GameUI.I?.SetTimer($"Night falls in  {Mathf.CeilToInt(walkBeforeDusk - walked)}s", 1f - walked / walkBeforeDusk, false);
                 yield return null;
             }
 
-            // 2) evening falls
-            GameUI.I?.ShowThought("The sun is going down... it will be dark soon.", 4f);
+            // 2) evening falls: the countdown shows how long until it is fully dark
+            GameUI.I?.ShowThought("It's getting dark...", 3f);
             if (dayNight) dayNight.StartDusk(duskDuration);
-            yield return new WaitForSeconds(duskDuration * 0.6f);
+            for (float t = 0f; t < duskDuration; t += Time.unscaledDeltaTime)
+            {
+                GameUI.I?.SetTimer($"Getting dark...  {Mathf.CeilToInt(duskDuration - t)}s", 1f - t / duskDuration, true);
+                yield return null;
+            }
+            GameUI.I?.SetTimer("Night has fallen", 0f, true);
+            yield return new WaitForSeconds(1.2f);
+            GameUI.I?.HideTimer();
 
             // 3) what she carries from the camp
             while (!Playing) yield return null;

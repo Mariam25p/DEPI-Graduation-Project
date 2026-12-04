@@ -78,7 +78,7 @@ namespace ForestEscape
                 r.numbers[i].gameObject.SetActive(!done && unlocked);
                 r.numbers[i].color = isCurrent ? UIRes.GoldBright : UIRes.Ivory;
                 r.icons[i].gameObject.SetActive(done || !unlocked);
-                if (done) { r.icons[i].sprite = UIRes.Sprite("icon_key"); r.icons[i].color = Color.white; }
+                if (done) { r.icons[i].sprite = UIRes.Sprite("icon_check"); r.icons[i].color = Color.white; }
                 else if (!unlocked) { r.icons[i].sprite = UIRes.Sprite("icon_lock"); r.icons[i].color = new Color(1f, 1f, 1f, 0.9f); }
             }
             bool open = reached > Levels && SaveSystem.KeyCount >= SaveSystem.TotalKeys;
