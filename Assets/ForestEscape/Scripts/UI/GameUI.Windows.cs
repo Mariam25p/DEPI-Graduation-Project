@@ -210,7 +210,7 @@ namespace ForestEscape
                 _invUseBtn.gameObject.SetActive(false);
             }
             int keys = Mathf.Max(SaveSystem.KeyCount, Inventory.I != null && Inventory.I.Has("key") ? 1 : 0);
-            _invKeys.text = $"Magic Keys   <color=#ffd98a>{keys} / 5</color>";
+            _invKeys.text = $"Magic Keys   <color=#ffd98a>{keys} / {SaveSystem.TotalKeys}</color>";
         }
 
         // ------------------------------------------------------------------ map window

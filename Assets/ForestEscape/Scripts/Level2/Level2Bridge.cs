@@ -54,7 +54,9 @@ namespace ForestEscape
         // UI
         RectTransform _hudRoot;
         readonly Image[] _heartImgs = new Image[MaxHearts];
-        Text _questTitle, _questObjective, _navDist, _navName;
+        Text _questTitle, _questObjective, _navDist, _navName, _keyCounter, _promptText, _toastText;
+        CanvasGroup _promptGroup, _toastGroup, _complete;
+        bool _keySaved;
         Image _navRing, _damage;
         RectTransform _dial, _needleRoot;
         CanvasGroup _hudGroup, _failCard;
@@ -76,7 +78,14 @@ namespace ForestEscape
                 _hud.attemptsRoot = null;
                 if (_hud.losePanel) _hud.losePanel.gameObject.SetActive(false);
                 _hud.losePanel = null;
+                // our Level Complete card (same as Level 1) replaces hers
+                if (_hud.completePanel) _hud.completePanel.gameObject.SetActive(false);
+                _hud.completePanel = null;
+                // her prompt and toasts keep working but are drawn by our HUD in the game's style
+                if (_hud.promptRoot) _hud.promptRoot.transform.localScale = Vector3.zero;
+                if (_hud.toastGroup) _hud.toastGroup.transform.localScale = Vector3.zero;
             }
+            if (_gem != null) TurnGemIntoKey();
             BuildUI();
         }
 
@@ -85,6 +94,21 @@ namespace ForestEscape
             if (_puzzle != null) _lastAttempts = _puzzle.AttemptsLeft;
             RefreshHearts();
             SetStage(0);
+        }
+
+        /// <summary>The reward in the middle of the lake becomes a magic key, like the one in Level 1.</summary>
+        void TurnGemIntoKey()
+        {
+            var prefab = Resources.Load<GameObject>("ForestEscape_Key");
+            if (prefab == null) return;
+            foreach (var r in _gem.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+            var key = Instantiate(prefab, _gem.transform, false);
+            key.name = "Key of the Lake";
+            Vector3 ls = _gem.transform.lossyScale;
+            float k = Mathf.Max(0.0001f, Mathf.Max(ls.x, Mathf.Max(ls.y, ls.z)));
+            key.transform.localScale = Vector3.one / k;
+            _gem.gemName = "Key of the Lake";
+            _gem.prompt = "Take the Key of the Lake";
         }
 
         // ------------------------------------------------------------------ UI
@@ -152,6 +176,38 @@ namespace ForestEscape
             _navName.horizontalOverflow = HorizontalWrapMode.Overflow;
             _navName.Shadowed(new Color(0, 0, 0, 0.9f), 2f);
 
+            // top-centre: keys of the whole game, top-right: pause
+            _keyCounter = KeyCounter.Build(_hudRoot);
+            var tr = UIKit.Rect("TopRight", _hudRoot);
+            tr.Place(new Vector2(1, 1), new Vector2(-30, -26), new Vector2(68, 96));
+            var pause = UIKit.IconBtn(tr, "icon_pause", () => { if (_hud != null) _hud.Pause(); }, 68);
+            pause.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1), Vector2.zero, new Vector2(68, 68));
+            var esc = UIKit.Txt(tr, "Key", "Esc", UIRes.Title, 17, UIRes.Ivory, TextAnchor.MiddleCenter);
+            esc.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(68, 22));
+            esc.Shadowed(new Color(0, 0, 0, 0.9f));
+
+            // interaction prompt (same as Level 1)
+            var prompt = UIKit.Panel(_hudRoot, "Prompt");
+            prompt.raycastTarget = false;
+            prompt.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(10, 74));
+            UIKit.HList(prompt.transform, 14, new RectOffset(16, 28, 10, 10), TextAnchor.MiddleCenter);
+            prompt.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var ek = UIKit.Img(prompt.transform, "Key", "slot", Color.white);
+            ek.Layout(52, 52);
+            UIKit.Txt(ek.transform, "E", "E", UIRes.Title, 28, UIRes.GoldBright, TextAnchor.MiddleCenter).rectTransform.Stretch();
+            _promptText = UIKit.Txt(prompt.transform, "Text", "", UIRes.Title, 26, UIRes.Ivory);
+            _promptText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _promptGroup = prompt.Group(0f, false);
+
+            // message toast (same panel style as Level 1)
+            var toast = UIKit.Panel(_hudRoot, "Toast");
+            toast.raycastTarget = false;
+            toast.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -120), new Vector2(640, 76));
+            _toastText = UIKit.Txt(toast.transform, "Text", "", UIRes.Body, 24, UIRes.Ivory, TextAnchor.MiddleCenter);
+            _toastText.rectTransform.Stretch(24, 8, 24, 8);
+            _toastText.Shadowed(new Color(0, 0, 0, 0.6f));
+            _toastGroup = toast.Group(0f, false);
+
             _damage = UIKit.Img(_hudRoot, "DamageFlash", "vignette", new Color(0.8f, 0.05f, 0.05f, 0f));
             _damage.preserveAspect = false;
             _damage.rectTransform.Stretch(-100, -100, -100, -100);
@@ -159,6 +215,66 @@ namespace ForestEscape
             // fail card above everything
             var top = MakeCanvas("Level2_Fail", 100);
             _failCard = FailCard.Build(top, Retry, MainMenu);
+            _complete = BuildCompleteCard(top);
+        }
+
+        /// <summary>"Level 2 Completed" card, the same design as Level 1's.</summary>
+        CanvasGroup BuildCompleteCard(Transform parent)
+        {
+            var root = UIKit.Rect("LevelComplete", parent).Stretch();
+            var group = root.Group(0f, false);
+            var dim = UIKit.Img(root, "Dim", "vignette", Color.white, true);
+            dim.preserveAspect = false;
+            dim.rectTransform.Stretch(-150, -150, -150, -150);
+            var card = UIKit.Panel(root, "Card", "panel_parchment");
+            card.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(860, 800));
+            UIKit.Img(card.transform, "Glow", "sparkle", new Color(1f, 0.86f, 0.5f, 0.9f)).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(300, 300));
+            UIKit.Img(card.transform, "Halo", "glow", new Color(1f, 0.8f, 0.35f, 0.8f)).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(260, 260));
+            UIKit.Img(card.transform, "Key", "icon_key", Color.white).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(170, 170));
+            UIKit.Txt(card.transform, "Small", "LEVEL 2 COMPLETED", UIRes.Title, 24, UIRes.Gold, TextAnchor.MiddleCenter).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -292), new Vector2(760, 34));
+            UIKit.Txt(card.transform, "Title", "The Lake of Stones", UIRes.Title, 54, UIRes.Ink, TextAnchor.MiddleCenter).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -334), new Vector2(760, 66));
+            UIKit.Img(card.transform, "Div", "divider", UIRes.InkSoft).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -404), new Vector2(440, 24));
+            var list = UIKit.Rect("Results", card.transform);
+            list.Place(new Vector2(0.5f, 1), new Vector2(0, -440), new Vector2(520, 140));
+            UIKit.VList(list, 8);
+            foreach (var line in new[] { "Stones awakened", "Key of the Lake obtained" })
+            {
+                var row = UIKit.Rect("Row", list);
+                UIKit.HList(row, 12);
+                row.Layout(-1, 40);
+                UIKit.Img(row, "Check", "icon_check", Color.white).Layout(36, 36);
+                UIKit.Txt(row, "T", line, UIRes.Body, 26, UIRes.Ink).Layout(460, 36);
+            }
+            var keys = UIKit.Txt(list, "Keys", "", UIRes.Title, 24, UIRes.Warm);
+            keys.Layout(-1, 36);
+            _completeKeys = keys;
+            var buttons = UIKit.Rect("Buttons", card.transform);
+            buttons.Place(new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(640, 64));
+            var h = UIKit.HList(buttons, 20, null, TextAnchor.MiddleCenter);
+            h.childControlWidth = false; h.childControlHeight = false;
+            UIKit.Btn(buttons, "Keep Exploring", KeepExploring, 300, 62);
+            UIKit.Btn(buttons, "Main Menu", MainMenu, 300, 62);
+            root.gameObject.SetActive(false);
+            return group;
+        }
+
+        Text _completeKeys;
+
+        IEnumerator ShowComplete()
+        {
+            float delay = _hud != null ? _hud.completeDelay : 1.8f;
+            yield return new WaitForSeconds(delay + 0.1f);
+            if (_completeKeys) _completeKeys.text = $"Magic Keys   {SaveSystem.KeyCount} / {SaveSystem.TotalKeys}";
+            global::FirstPersonController.InputBlocked = true;
+            global::FirstPersonController.LockCursor(false);
+            yield return UIKit.FadeGroup(_complete, 1f, 0.6f);
+        }
+
+        void KeepExploring()
+        {
+            _complete.Show(false);
+            _complete.gameObject.SetActive(false);
+            if (_hud != null) _hud.KeepExploring();
         }
 
         RectTransform MakeCanvas(string name, int order)
@@ -198,7 +314,7 @@ namespace ForestEscape
                     Objective("Press the stones in the right order", PuzzleCenter(), "Stone Circle"); break;
                 case 2:
                     if (_gem == null) { SetStage(3); return; }
-                    Objective("Take the lake gem", _gem.transform, _gem.gemName); break;
+                    Objective("Take the " + _gem.gemName, _gem.transform, _gem.gemName); break;
                 default:
                     _questTitle.text = "Chapter Complete";
                     Objective("", null, ""); break;
@@ -232,7 +348,23 @@ namespace ForestEscape
             if (_hud != null && !_noteRead && _hud.notePanel != null && _hud.notePanel.gameObject.activeSelf) _noteRead = true;
             if (_stage == 0 && _noteRead) SetStage(1);
             if (_stage == 1 && _puzzle != null && _puzzle.Solved) SetStage(2);
-            if (_stage == 2 && _gem != null && !_gem.gameObject.activeInHierarchy) SetStage(3);
+            if (_stage == 2 && _gem != null && !_gem.gameObject.activeInHierarchy)
+            {
+                SetStage(3);
+                if (!_keySaved) { _keySaved = true; SaveSystem.SetKey(2); SaveSystem.SetLevelReached(3); StartCoroutine(ShowComplete()); }
+            }
+            KeyCounter.Set(_keyCounter, SaveSystem.KeyCount);
+
+            // mirror Mariam's prompt and toast in the game's style
+            if (_hud != null)
+            {
+                bool p = _hud.promptRoot && _hud.promptRoot.activeInHierarchy && _hud.promptText && !_failed;
+                if (p) _promptText.text = _hud.promptText.text.Replace("[E]", "").Replace("E -", "").Trim();
+                _promptGroup.alpha = p ? 1f : 0f;
+                float ta = _hud.toastGroup ? _hud.toastGroup.alpha : 0f;
+                if (ta > 0.01f && _hud.toastText) _toastText.text = _hud.toastText.text;
+                _toastGroup.alpha = ta;
+            }
 
             if (!_failed)
             {

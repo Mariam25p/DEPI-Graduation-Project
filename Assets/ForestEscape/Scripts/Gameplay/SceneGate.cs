@@ -13,11 +13,28 @@ namespace ForestEscape
         public string sceneName = GameManager.LakeScene;
         public string questEvent = "lake_reached";
         public Transform swirl;
+        [Tooltip("Also enter when the player is this close to the gate centre or has walked past it (metres, 0 = trigger only).")]
+        public float radius = 0f;
         bool _entered;
+        Transform _player;
 
         void Update()
         {
             if (swirl) swirl.Rotate(0f, 0f, 70f * Time.deltaTime, Space.Self);
+            if (_entered || radius <= 0f) return;
+            if (_player == null)
+            {
+                var p = FindFirstObjectByType<FirstPersonController>();
+                if (p == null) return;
+                _player = p.transform;
+            }
+            Vector3 d = _player.position - transform.position;
+            // inside the doorway, or already through it (the trail runs north, +Z, into the gate)
+            if ((new Vector2(d.x, d.z).magnitude < radius || d.z > 0.6f) && Mathf.Abs(d.y) < 6f)
+            {
+                _entered = true;
+                StartCoroutine(Go());
+            }
         }
 
         void OnTriggerEnter(Collider other)

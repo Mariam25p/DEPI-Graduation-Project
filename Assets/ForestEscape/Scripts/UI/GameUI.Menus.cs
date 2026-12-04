@@ -246,7 +246,7 @@ namespace ForestEscape
             {
                 float time = GameManager.I != null ? GameManager.I.LevelTime : 0f;
                 _completeTime.text = $"Time in the woods   {Mathf.FloorToInt(time / 60f):00}:{Mathf.FloorToInt(time % 60f):00}";
-                _completeKeys.text = $"Magic Keys   {Mathf.Max(1, SaveSystem.KeyCount)} / 5";
+                _completeKeys.text = $"Magic Keys   {Mathf.Max(1, SaveSystem.KeyCount)} / {SaveSystem.TotalKeys}";
                 StartCoroutine(CompleteRoutine());
             }
             else { _complete.Show(false); _complete.gameObject.SetActive(false); }

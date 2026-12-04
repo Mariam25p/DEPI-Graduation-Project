@@ -76,6 +76,8 @@ namespace ForestEscape
         Image _navRing;
         Text _navDist, _navName;
         bool _compassOn = true;
+        // keys collected in the whole game (top centre)
+        Text _keyCounter;
         // markers
         Image _screenMarker;
         Text _screenMarkerDist;
@@ -196,6 +198,9 @@ namespace ForestEscape
             _mapBtn.transform.parent.gameObject.SetActive(false);
             HudButton(tr, "icon_inventory", "I", () => ToggleWindow(Win.Inventory));
             HudButton(tr, "icon_pause", "Esc", () => GameManager.I?.Pause());
+
+            // ---------------- top-centre: magic keys collected (x / 3)
+            _keyCounter = KeyCounter.Build(_hudLayer);
 
             // ---------------- screen-space quest marker
             _screenMarker = UIKit.Img(_hudLayer, "QuestMarker", "marker", Color.white);
@@ -564,6 +569,10 @@ namespace ForestEscape
                 }
             }
             if (_screenMarker.gameObject.activeSelf != showMarker) _screenMarker.gameObject.SetActive(showMarker);
+
+            // keys: saved keys + the Level 1 key while it is still only in the backpack
+            int keys = SaveSystem.KeyCount + (Has("key") && !SaveSystem.HasKey(1) ? 1 : 0);
+            KeyCounter.Set(_keyCounter, keys);
 
             // crosshair
             float cs = _promptVisible ? 22f : 12f;

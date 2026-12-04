@@ -24,19 +24,20 @@ namespace ForestEscape.EditorTools
         const string WaterMat = "Assets/Houidisoft technology/Simple water/Resources/water material sample.mat";
 
         // layout (world X/Z, metres). The player walks north (+Z) to the gate; the lake lies behind it.
+        // a short walk (~22 m) from the spawn to the arch; the lake lies right behind it
         static readonly Vector2[] PathPts =
         {
-            new Vector2(0, -4), new Vector2(3, 14), new Vector2(8, 30), new Vector2(6, 46), new Vector2(-2, 62),
-            new Vector2(-8, 78), new Vector2(-6, 94), new Vector2(0, 110), new Vector2(2, 124), new Vector2(0, 136),
+            new Vector2(0, -4), new Vector2(1.5f, 6), new Vector2(-1, 14), new Vector2(0, 21),
         };
         static readonly Vector2 SpawnXZ = new Vector2(0, -1);
-        static readonly Vector2 GateXZ = new Vector2(0, 140);
-        static readonly Vector2 LakeXZ = new Vector2(0, 200);
-        const float LakeRadius = 48f;
+        static readonly Vector2 GateXZ = new Vector2(0, 23);
+        static readonly Vector2 LakeXZ = new Vector2(0, 68);
+        const float LakeRadius = 34f;
         const float WaterY = -0.9f;
 
-        static readonly Vector3 TerrainPos = new Vector3(-150, -2, -60);
-        const float TerrainSize = 300f, TerrainHeight = 60f;
+        static readonly Vector3 TerrainPos = new Vector3(-110, -2, -50);
+        const float TerrainSize = 220f, TerrainHeight = 60f;
+        static float _gateWidth = 8f;
 
         static Terrain _terrain;
         static System.Random _rng;
@@ -84,6 +85,7 @@ namespace ForestEscape.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
+            MakeKeyPrefab();
             AssetDatabase.SaveAssets();
             Debug.Log("[ForestEscape] Forest trail built: " + ScenePath);
         }
@@ -244,52 +246,71 @@ namespace ForestEscape.EditorTools
             }
         }
 
-        // ------------------------------------------------------------------ gate to the lake
+        // ------------------------------------------------------------------ gate to the lake (Level 1's ancient arch)
         static Transform BuildGate(Transform env)
         {
-            Vector3 F = OnGround(GateXZ);
-            var root = new GameObject("Lake Gate");
-            root.transform.SetParent(env, false);
-            root.transform.position = F;
-            var stone = AssetDatabase.LoadAssetAtPath<Material>(H + "Materials/Rock01A.mat");
-            if (stone == null) stone = Lit("Trail_Stone", new Color(0.55f, 0.55f, 0.52f), Color.black, 0.15f);
-            float h = 5.6f, gap = 3.6f;
-            for (int sgn = -1; sgn <= 1; sgn += 2)
-            {
-                var pillar = Primitive(PrimitiveType.Cube, "Standing Stone", root.transform, F + new Vector3(sgn * (gap * 0.5f + 0.75f), h * 0.5f - 0.3f, 0), new Vector3(1.5f, h, 1.3f), stone, true);
-                pillar.transform.rotation = Quaternion.Euler(Rand(-3, 3), Rand(-8, 8), sgn * -2.5f);
-            }
-            var cap = Primitive(PrimitiveType.Cube, "Capstone", root.transform, F + new Vector3(0, h - 0.05f, 0), new Vector3(gap + 3.6f, 1.1f, 1.7f), stone, true);
-            cap.transform.rotation = Quaternion.Euler(0, Rand(-4, 4), 1.5f);
-            for (int sgn = -1; sgn <= 1; sgn += 2)
-            {
-                var c = PlaceModel(CR + "Prefabs/Prefabs 1K/Saphire 1k/Saphire Cluster A 1k.prefab", "Crystal", root.transform, F + new Vector3(sgn * (gap * 0.5f + 1.9f), 0, 0.9f), Rand(0, 360), 0.8f, Fit.Height, 1.2f, true, false);
-                FixCrystalMaterials(c, CR_URP);
-            }
+            Vector3 G = OnGround(GateXZ);
+            string gatePath = GateDefs.EntryModel(out bool customGate);
+            Vector3 opening = customGate ? GateDefs.EntryOpening : GateDefs.ArchOpening;
+            float archH = customGate ? 8.5f : 8f;
+            var arch = PlaceModel(gatePath, "Lake Gate", env, G, 0f, archH, Fit.Height, 16f, true, false, customGate ? GateDefs.EntryEuler : Vector3.zero);
+            arch.transform.rotation = Quaternion.identity;
+            var b = RendererBounds(arch);
+            float yaw = b.size.z > b.size.x ? 90f : 0f;
+            float W = Mathf.Max(b.size.x, b.size.z), D = Mathf.Min(b.size.x, b.size.z);
+            archH = b.size.y;
+            arch.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            _gateWidth = W;
 
-            Vector3 center = F + Vector3.up * 2.45f;
-            float pw = gap * 0.95f, ph = h - 1.15f;
-            var swirlMat = Transparent("FX_LakePortal", AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "portal_swirl.png"), new Color(0.55f, 0.85f, 1f, 0.9f), true);
-            var glowMat = Transparent("FX_LakeGlow", AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "glow.png"), new Color(0.5f, 0.85f, 1f, 0.7f), true);
+            Vector3 center = G + Vector3.up * (archH * opening.z);
+            float pw = W * opening.x, ph = archH * opening.y;
+            var portalMat = AssetDatabase.LoadAssetAtPath<Material>(GenMats + "/FX_GatePortal.mat");
+            if (portalMat == null) portalMat = Transparent("FX_GatePortal", AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "portal_swirl.png"), new Color(1f, 0.82f, 0.45f, 1f), true);
+            var glowMat = AssetDatabase.LoadAssetAtPath<Material>(GenMats + "/FX_GateGlow.mat");
+            if (glowMat == null) glowMat = Transparent("FX_GateGlow", AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "glow.png"), new Color(0.6f, 1f, 0.95f, 0.8f), true);
             var visual = new GameObject("PortalVisual").transform;
-            visual.SetParent(root.transform, false);
+            visual.SetParent(arch.transform, false);
             visual.position = center;
-            Primitive(PrimitiveType.Quad, "Glow", visual, center, new Vector3(pw * 1.35f, ph * 1.2f, 1), glowMat);
-            var swirl = Primitive(PrimitiveType.Quad, "Swirl", visual, center + Vector3.back * 0.05f, new Vector3(pw, ph, 1), swirlMat);
-            var moteMat = Transparent("FX_Mote", AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "sparkle.png"), Color.white, true, true);
-            Particles("Motes", visual, center, moteMat, new Color(0.6f, 0.9f, 1f), new Color(1f, 0.9f, 0.6f),
-                12f, 3f, 0.4f, 0.14f, 70, ParticleSystemShapeType.Box, new Vector3(pw, ph, 0.8f), 0.5f);
-            PointLight("GateLight", root.transform, center + Vector3.back * 1.5f, new Color(0.6f, 0.85f, 1f), 7f, 14f);
+            visual.rotation = Quaternion.identity;
+            Primitive(PrimitiveType.Quad, "Glow", visual, center, new Vector3(pw * 1.3f, ph * 1.15f, 1), glowMat).transform.rotation = Quaternion.identity;
+            var swirl = Primitive(PrimitiveType.Quad, "Swirl", visual, center + Vector3.forward * 0.05f, new Vector3(pw * 1.05f, ph, 1), portalMat);
+            swirl.transform.rotation = Quaternion.identity;
+            var moteMat = AssetDatabase.LoadAssetAtPath<Material>(GenMats + "/FX_Mote.mat");
+            if (moteMat == null) moteMat = Transparent("FX_Mote", AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "sparkle.png"), Color.white, true, true);
+            Particles("PortalMotes", visual, center, moteMat, new Color(1f, 0.85f, 0.5f), new Color(0.6f, 1f, 0.95f),
+                10f, 3f, 0.3f, 0.12f, 60, ParticleSystemShapeType.Box, new Vector3(pw, ph, 0.8f), 0.5f);
+            PointLight("PortalLight", arch.transform, center + Vector3.back * 1.5f, new Color(1f, 0.85f, 0.55f), 8f, 14f);
 
-            var trig = root.AddComponent<BoxCollider>();
-            trig.isTrigger = true;
-            trig.center = new Vector3(0, 2.45f, 0.4f);
-            trig.size = new Vector3(pw, ph, 1.6f);
-            root.layer = 2;
-            var sg = root.AddComponent<SceneGate>();
+            // solid pillars and lintel around the doorway (same as Level 1)
+            float openTop = center.y + ph * 0.5f;
+            float pillarW = Mathf.Max(0.5f, (W - pw) * 0.5f);
+            Box(arch.transform, "PillarLeft", new Vector3(G.x - pw * 0.5f - pillarW * 0.5f, G.y + archH * 0.5f, G.z), new Vector3(pillarW, archH, D * 0.8f));
+            Box(arch.transform, "PillarRight", new Vector3(G.x + pw * 0.5f + pillarW * 0.5f, G.y + archH * 0.5f, G.z), new Vector3(pillarW, archH, D * 0.8f));
+            Box(arch.transform, "Lintel", new Vector3(G.x, (openTop + G.y + archH) * 0.5f, G.z), new Vector3(pw + 0.2f, Mathf.Max(0.3f, G.y + archH - openTop), D * 0.8f));
+
+            // walking into the glowing doorway loads the lake level
+            var pass = new GameObject("EnterLake");
+            pass.transform.SetParent(arch.transform, false);
+            pass.transform.position = new Vector3(G.x, G.y + 2f, G.z);
+            pass.transform.rotation = Quaternion.identity;
+            pass.layer = 2;
+            var pbc = pass.AddComponent<BoxCollider>();
+            pbc.isTrigger = true;
+            pbc.size = new Vector3(pw * 1.1f, 4f, Mathf.Max(2f, D));
+            var sg = pass.AddComponent<SceneGate>();
+            sg.radius = Mathf.Max(3.2f, pw * 0.75f); // walking up to the glowing doorway is enough
             sg.sceneName = GameManager.LakeScene;
             sg.swirl = swirl.transform;
-            return root.transform;
+            return arch.transform;
+        }
+
+        static void Box(Transform parent, string name, Vector3 center, Vector3 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = center;
+            go.transform.rotation = Quaternion.identity;
+            go.AddComponent<BoxCollider>().size = size;
         }
 
         // ------------------------------------------------------------------ forest scatter
@@ -314,9 +335,9 @@ namespace ForestEscape.EditorTools
                 Vector2.Distance(p, SpawnXZ) < 6f + r || Vector2.Distance(p, GateXZ) < 9f + r || Vector2.Distance(p, LakeXZ) < LakeRadius + 4f + r;
 
             int placed = 0;
-            for (int i = 0; i < 8000 && placed < 300; i++)
+            for (int i = 0; i < 8000 && placed < 260; i++)
             {
-                var p = new Vector2(Rand(-140, 140), Rand(-55, 230));
+                var p = new Vector2(Rand(-100, 100), Rand(-45, 160));
                 float pd = PlayDist(p);
                 if (pd < 2.5f || Special(p, 0f)) continue;
                 if (_rng.NextDouble() > (pd < 22f ? 0.95f : pd < 50f ? 0.55f : 0.25f)) continue;
@@ -329,14 +350,14 @@ namespace ForestEscape.EditorTools
             }
             for (int i = 0, n = 0; i < 2500 && n < 110 && bush != null; i++)
             {
-                var p = new Vector2(Rand(-70, 70), Rand(-30, 150));
+                var p = new Vector2(Rand(-45, 45), Rand(-25, 30));
                 float pd = PlayDist(p);
                 if (pd < -3f || pd > 16f || DistToPath(p) < 3.2f || Special(p, -2f)) continue;
                 PlacePrefab(bush, forest, OnGround(p, -0.1f), Rand(0, 360), Rand(0.8f, 1.5f)); n++;
             }
             for (int i = 0, n = 0; i < 5000 && n < 700; i++)
             {
-                var p = new Vector2(Rand(-70, 70), Rand(-30, 150));
+                var p = new Vector2(Rand(-45, 45), Rand(-25, 30));
                 float pd = PlayDist(p);
                 if (pd < -8f || pd > 12f || DistToPath(p) < 1.8f || Vector2.Distance(p, LakeXZ) < LakeRadius + 2f) continue;
                 var g = grasses[_rng.Next(3)];
@@ -344,7 +365,7 @@ namespace ForestEscape.EditorTools
             }
             for (int i = 0, n = 0; i < 3000 && n < 240; i++)
             {
-                var p = new Vector2(Rand(-70, 70), Rand(-30, 170));
+                var p = new Vector2(Rand(-45, 45), Rand(-25, 30));
                 float pd = PlayDist(p);
                 if (pd < -8f || pd > 10f || DistToPath(p) < 2.2f || Vector2.Distance(p, LakeXZ) < LakeRadius + 2f) continue;
                 var f = flowers[_rng.Next(flowers.Length)];
@@ -352,7 +373,7 @@ namespace ForestEscape.EditorTools
             }
             for (int i = 0, n = 0; i < 1500 && n < 55; i++)
             {
-                var p = new Vector2(Rand(-110, 110), Rand(-45, 230));
+                var p = new Vector2(Rand(-90, 90), Rand(-40, 150));
                 float pd = PlayDist(p);
                 if (pd < 1.5f || pd > 45f || Special(p, 2f)) continue;
                 var r = rocks[_rng.Next(2)];
@@ -360,7 +381,7 @@ namespace ForestEscape.EditorTools
             }
             for (int i = 0, n = 0; i < 1500 && n < 50 && pebbles != null; i++)
             {
-                var p = new Vector2(Rand(-40, 40), Rand(-10, 136));
+                var p = new Vector2(Rand(-15, 15), Rand(-6, 20));
                 float dp = DistToPath(p);
                 if (dp < 2.2f || dp > 4.5f) continue;
                 PlacePrefab(pebbles, forest, OnGround(p, -0.02f), Rand(0, 360), Rand(0.6f, 1.2f)); n++;
@@ -370,7 +391,7 @@ namespace ForestEscape.EditorTools
                 for (int i = 0; i < 12; i++)
                 {
                     float a = i / 12f * Mathf.PI * 2f + Rand(-0.1f, 0.1f);
-                    Vector3 p = new Vector3(Mathf.Cos(a) * 190f, -4f, 90f + Mathf.Sin(a) * 200f);
+                    Vector3 p = new Vector3(Mathf.Cos(a) * 150f, -4f, 40f + Mathf.Sin(a) * 150f);
                     PlaceModel(H + "Prefabs/Mountain01.prefab", "Mountain", forest, p, Rand(0, 360), Rand(70f, 115f), Fit.Height, 0f, false, false);
                 }
             }
@@ -388,11 +409,11 @@ namespace ForestEscape.EditorTools
                 w.AddComponent<BoxCollider>().size = s;
             }
             float minX = TerrainPos.x + 2f, maxX = TerrainPos.x + TerrainSize - 2f, minZ = TerrainPos.z + 2f;
-            Wall("West", new Vector3(minX, 40, 90), new Vector3(1, 140, TerrainSize));
-            Wall("East", new Vector3(maxX, 40, 90), new Vector3(1, 140, TerrainSize));
+            Wall("West", new Vector3(minX, 40, TerrainPos.z + TerrainSize * 0.5f), new Vector3(1, 140, TerrainSize));
+            Wall("East", new Vector3(maxX, 40, TerrainPos.z + TerrainSize * 0.5f), new Vector3(1, 140, TerrainSize));
             Wall("South", new Vector3(0, 40, minZ), new Vector3(TerrainSize, 140, 1));
             // the gate is the only way on: walls left and right of it, and nothing past it
-            float half = 3.6f * 0.5f + 0.2f;
+            float half = _gateWidth * 0.5f + 0.3f;
             float leftLen = -half - minX, rightLen = maxX - half;
             Wall("GateWall_Left", new Vector3(minX + leftLen * 0.5f, 40, GateXZ.y), new Vector3(leftLen, 140, 2));
             Wall("GateWall_Right", new Vector3(half + rightLen * 0.5f, 40, GateXZ.y), new Vector3(rightLen, 140, 2));
@@ -406,7 +427,7 @@ namespace ForestEscape.EditorTools
             var spawn = new GameObject("PlayerSpawn").transform;
             spawn.SetParent(sys, false);
             spawn.position = OnGround(SpawnXZ, 0.1f);
-            var toPath = PathPts[2] - SpawnXZ;
+            var toPath = GateXZ - SpawnXZ; // face the arch: walking straight ahead leads into the doorway
             spawn.rotation = Quaternion.Euler(0, Mathf.Atan2(toPath.x, toPath.y) * Mathf.Rad2Deg, 0);
 
             var player = new GameObject("Player");
@@ -460,9 +481,47 @@ namespace ForestEscape.EditorTools
             inv.startingItems = new[] { "map", "compass", "lantern", "backpack", "tent", "key" };
             mgr.AddComponent<AudioManager>();
             var map = mgr.AddComponent<MapCapture>();
-            map.center = new Vector3(0, 0, 80);
-            map.size = new Vector2(160, 200);
+            map.center = new Vector3(0, 0, 30);
+            map.size = new Vector2(120, 140);
             mgr.AddComponent<GameUI>();
+        }
+
+        /// <summary>
+        /// Saves the golden key of Level 1 (visual only) as Resources/ForestEscape_Key.prefab.
+        /// Level 2 shows it in place of the lake gem, so every level rewards the same kind of key.
+        /// </summary>
+        [MenuItem("Forest Escape/Tools/Make Key Prefab", priority = 50)]
+        public static void MakeKeyPrefab()
+        {
+            var gold = AssetDatabase.LoadAssetAtPath<Material>(GenMats + "/Key_Gold.mat");
+            if (gold == null) gold = Lit("Key_Gold", new Color(1f, 0.78f, 0.32f), new Color(0.5f, 0.35f, 0.08f), 0.8f, 1f);
+            var gem = AssetDatabase.LoadAssetAtPath<Material>(GenMats + "/Key_Gem.mat");
+            if (gem == null) gem = Lit("Key_Gem", new Color(0.5f, 1f, 0.95f), new Color(0.6f, 2.4f, 2.2f), 0.9f);
+            var root = new GameObject("ForestEscape_Key");
+            var model = new GameObject("Model").transform;
+            model.SetParent(root.transform, false);
+            model.localScale = Vector3.one * 1.4f;
+            Vector3 ringC = new Vector3(-0.3f, 0, 0);
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i / 16f * Mathf.PI * 2f;
+                var seg = Primitive(PrimitiveType.Cylinder, "Ring", model, Vector3.zero, new Vector3(0.05f, 0.036f, 0.05f), gold);
+                seg.transform.localPosition = ringC + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * 0.15f;
+                seg.transform.localRotation = Quaternion.FromToRotation(Vector3.up, new Vector3(-Mathf.Sin(a), Mathf.Cos(a), 0));
+            }
+            var g = Primitive(PrimitiveType.Sphere, "Gem", model, Vector3.zero, Vector3.one * 0.12f, gem);
+            g.transform.localPosition = ringC;
+            var shaft = Primitive(PrimitiveType.Cylinder, "Shaft", model, Vector3.zero, new Vector3(0.045f, 0.32f, 0.045f), gold);
+            shaft.transform.localPosition = new Vector3(0.17f, 0, 0);
+            shaft.transform.localRotation = Quaternion.Euler(0, 0, 90);
+            var t1 = Primitive(PrimitiveType.Cube, "Tooth", model, Vector3.zero, new Vector3(0.045f, 0.13f, 0.035f), gold);
+            t1.transform.localPosition = new Vector3(0.38f, -0.08f, 0);
+            var t2 = Primitive(PrimitiveType.Cube, "Tooth", model, Vector3.zero, new Vector3(0.045f, 0.09f, 0.035f), gold);
+            t2.transform.localPosition = new Vector3(0.46f, -0.06f, 0);
+            PointLight("KeyLight", root.transform, Vector3.zero, new Color(1f, 0.8f, 0.4f), 2.2f, 5f);
+            EnsureFolder(Root + "/Resources");
+            PrefabUtility.SaveAsPrefabAsset(root, Root + "/Resources/ForestEscape_Key.prefab");
+            Object.DestroyImmediate(root);
         }
 
         /// <summary>Puts the trail right after Level 1 (before Level 2); other scenes keep their order and state.</summary>

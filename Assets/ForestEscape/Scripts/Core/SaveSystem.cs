@@ -9,6 +9,9 @@ namespace ForestEscape
         const string KeyKeys = "FE_Keys";
         const string KeyStarted = "FE_Started";
 
+        /// <summary>Magic keys in the whole game: Level 1, Level 2 (the lake) and Level 3.</summary>
+        public const int TotalKeys = 3;
+
         public static bool HasSave => PlayerPrefs.GetInt(KeyStarted, 0) == 1;
         public static int LevelReached => PlayerPrefs.GetInt(KeyLevel, 1);
         public static int KeyMask => PlayerPrefs.GetInt(KeyKeys, 0);
