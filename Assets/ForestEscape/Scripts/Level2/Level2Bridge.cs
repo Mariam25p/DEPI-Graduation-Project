@@ -218,6 +218,7 @@ namespace ForestEscape
             var top = MakeCanvas("Level2_Fail", 100);
             _failCard = FailCard.Build(top, Retry, MainMenu);
             _complete = BuildCompleteCard(top);
+            _keyCard = BuildKeyCard(top);
         }
 
         /// <summary>"Level 2 Completed" card, the same design as Level 1's.</summary>
@@ -254,7 +255,7 @@ namespace ForestEscape
             buttons.Place(new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(640, 64));
             var h = UIKit.HList(buttons, 20, null, TextAnchor.MiddleCenter);
             h.childControlWidth = false; h.childControlHeight = false;
-            UIKit.Btn(buttons, "Keep Exploring", KeepExploring, 300, 62);
+            UIKit.Btn(buttons, "Continue", ContinueToRest, 300, 62);
             UIKit.Btn(buttons, "Main Menu", MainMenu, 300, 62);
             root.gameObject.SetActive(false);
             return group;
@@ -262,14 +263,59 @@ namespace ForestEscape
 
         Text _completeKeys;
 
+        CanvasGroup _keyCard;
+        Text _keyCardCount;
+        bool _keyCardOpen;
+
+        /// <summary>"You found the Key of the Lake!" — shown first, before the Level Complete card.</summary>
+        CanvasGroup BuildKeyCard(Transform parent)
+        {
+            var root = UIKit.Rect("KeyFound", parent).Stretch();
+            var group = root.Group(0f, false);
+            var dim = UIKit.Img(root, "Dim", "vignette", Color.white, true);
+            dim.preserveAspect = false;
+            dim.rectTransform.Stretch(-150, -150, -150, -150);
+            var card = UIKit.Panel(root, "Card", "panel_parchment");
+            card.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720, 620));
+            UIKit.Img(card.transform, "Halo", "glow", new Color(1f, 0.8f, 0.35f, 0.9f)).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(330, 330));
+            UIKit.Img(card.transform, "Key", "icon_key", Color.white).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(210, 210));
+            UIKit.Txt(card.transform, "Small", "NEW KEY FOUND", UIRes.Title, 24, UIRes.Gold, TextAnchor.MiddleCenter).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -312), new Vector2(640, 34));
+            UIKit.Txt(card.transform, "Title", "Key of the Lake", UIRes.Title, 52, UIRes.Ink, TextAnchor.MiddleCenter).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -360), new Vector2(640, 64));
+            _keyCardCount = UIKit.Txt(card.transform, "Count", "", UIRes.Title, 30, UIRes.Warm, TextAnchor.MiddleCenter);
+            _keyCardCount.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -420), new Vector2(640, 40));
+            var b = UIKit.Btn(card.transform, "Continue", () => _keyCardOpen = false, 300, 62);
+            b.GetComponent<RectTransform>().Place(new Vector2(0.5f, 0), new Vector2(0, 44), new Vector2(300, 62));
+            root.gameObject.SetActive(false);
+            return group;
+        }
+
         IEnumerator ShowComplete()
         {
             float delay = _hud != null ? _hud.completeDelay : 1.8f;
             yield return new WaitForSeconds(delay + 0.1f);
-            if (_completeKeys) _completeKeys.text = $"Magic Keys   {SaveSystem.KeyCount} / {SaveSystem.TotalKeys}";
             global::FirstPersonController.InputBlocked = true;
             global::FirstPersonController.LockCursor(false);
+
+            // 1) the key card
+            _keyCardCount.text = $"Magic Keys   {SaveSystem.KeyCount} / {SaveSystem.TotalKeys}";
+            _keyCardOpen = true;
+            yield return UIKit.FadeGroup(_keyCard, 1f, 0.5f);
+            while (_keyCardOpen) yield return null;
+            yield return UIKit.FadeGroup(_keyCard, 0f, 0.3f);
+            _keyCard.gameObject.SetActive(false);
+
+            // 2) the level bar ticks Level 2 (visible for a moment), then the Level Complete card
+            yield return new WaitForSecondsRealtime(1.2f);
+            if (_completeKeys) _completeKeys.text = $"Magic Keys   {SaveSystem.KeyCount} / {SaveSystem.TotalKeys}";
             yield return UIKit.FadeGroup(_complete, 1f, 0.6f);
+        }
+
+        void ContinueToRest()
+        {
+            Time.timeScale = 1f;
+            global::FirstPersonController.InputBlocked = false;
+            if (Application.CanStreamedLevelBeLoaded(GameManager.Rest2Scene)) SceneManager.LoadScene(GameManager.Rest2Scene);
+            else MainMenu();
         }
 
         void KeepExploring()

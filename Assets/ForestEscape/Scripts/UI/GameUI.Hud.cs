@@ -575,7 +575,7 @@ namespace ForestEscape
             // keys: saved keys + the Level 1 key while it is still only in the backpack
             int keys = SaveSystem.KeyCount + (Has("key") && !SaveSystem.HasKey(1) ? 1 : 0);
             KeyCounter.Set(_keyCounter, keys);
-            LevelBar.Set(_levelBar, QuestManager.I != null && QuestManager.I.chapter >= 2 ? 2 : 1);
+            LevelBar.Set(_levelBar, QuestManager.I != null ? Mathf.Clamp(QuestManager.I.chapter, 1, LevelBar.Levels) : 1);
 
             // crosshair
             float cs = _promptVisible ? 22f : 12f;

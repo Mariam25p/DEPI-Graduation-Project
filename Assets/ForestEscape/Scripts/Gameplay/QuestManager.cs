@@ -89,14 +89,25 @@ namespace ForestEscape
         Quest BuildQuest(int stage)
         {
             var q = new Quest();
-            if (chapter == 2)
+            if (chapter >= 2)
             {
+                // rest areas between levels: camp for the night, then go on to the next level
                 if (stage != 0) return null;
-                q.title = "The Path to the Lake";
-                q.description = "The key of the four guardians hums in your pocket. Beyond the forest a crystal lake is waiting. Follow the compass along the old trail.";
+                bool lake = chapter == 2;
+                q.title = lake ? "The Path to the Lake" : "Night in the Forest";
+                q.description = lake
+                    ? "The key of the four guardians hums in your pocket. Beyond the forest a crystal lake is waiting, but night is coming. Make camp, rest, and go on in the morning."
+                    : "Two keys found. The forest grows quiet as the sun sets. Make camp, rest, and find the way to the next gate in the morning.";
+                if (campTarget != null)
+                {
+                    q.objectives.Add(new Objective { id = "camp_reached", text = "Find a safe place to camp for the night", target = campTarget, targetName = "Camp Spot" });
+                    q.objectives.Add(new Objective { id = "camp_slept", text = "Set up camp and sleep until morning", target = campTarget, targetName = "Camp" });
+                }
                 if (riddleTarget != null)
                     q.objectives.Add(new Objective { id = "gate_riddle", text = "Solve the riddle of the Lake Gate (press E)", target = riddleTarget, targetName = "Riddle Stone" });
-                q.objectives.Add(new Objective { id = "lake_reached", text = "Step through the gate to the lake", target = lakeTarget, targetName = "Crystal Lake" });
+                q.objectives.Add(lake
+                    ? new Objective { id = "lake_reached", text = "Step through the gate to the lake", target = lakeTarget, targetName = "Crystal Lake" }
+                    : new Objective { id = "next_gate", text = "Go through the gate to the next level", target = lakeTarget, targetName = "Next Gate" });
                 return q;
             }
             switch (stage)

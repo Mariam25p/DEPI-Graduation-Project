@@ -19,10 +19,12 @@ namespace ForestEscape
         public string[] options = { "A mirror", "A lake", "A cloud", "The night" };
         public int correctIndex = 1;
         public SceneGate gate;
+        [Tooltip("The riddle can only be read after the night's rest.")]
+        public RestSequence requiresRest;
         public string questEvent = "gate_riddle";
         public bool Solved { get; private set; }
 
-        public override bool CanInteract => base.CanInteract && !Solved;
+        public override bool CanInteract => base.CanInteract && !Solved && (requiresRest == null || requiresRest.Done);
 
         public override void Interact(PlayerInteractor who)
         {

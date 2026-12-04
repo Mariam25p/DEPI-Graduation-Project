@@ -37,6 +37,9 @@ namespace ForestEscape
         /// <summary>The walk from Level 1 to Mariam's lake level.</summary>
         public const string TrailScene = "ForestTrail";
         public const string LakeScene = "Level2";
+        /// <summary>The forest rest after Level 2, leading to Level 3.</summary>
+        public const string Rest2Scene = "ForestRest2";
+        public const string Level3Scene = "Level3";
 
         public GameState State { get; private set; } = GameState.MainMenu;
         public event Action<GameState> OnStateChanged;

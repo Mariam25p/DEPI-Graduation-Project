@@ -16,7 +16,16 @@ namespace ForestEscape.EditorTools
     /// </summary>
     public static class TrailBuilder
     {
-        const string ScenePath = Root + "/Scenes/ForestTrail.unity";
+        const string TrailScenePath = Root + "/Scenes/ForestTrail.unity";
+        const string Rest2ScenePath = Root + "/Scenes/" + GameManager.Rest2Scene + ".unity";
+        const string L1 = "Assets/level 1/";
+        // 1 = the trail from Level 1 to the lake (Level 2); 2 = the forest rest after Level 2, leading to Level 3
+        static int _profile = 1;
+        static string ScenePath => _profile == 1 ? TrailScenePath : Rest2ScenePath;
+        static Vector2 CampXZ => _profile == 1 ? new Vector2(9f, 11f) : new Vector2(-9f, 11f);
+        static DayNight _dayNight;
+        static RestSequence _rest;
+        static readonly List<GameObject> _nightObjects = new List<GameObject>();
         const string UiPath = Root + "/Resources/UI/";
         const string H = "Assets/Holotna/Mountain/";
         const string CR = "Assets/Blue Olive Studio/Crystals set/";
@@ -47,19 +56,33 @@ namespace ForestEscape.EditorTools
         public static void BuildMenu()
         {
             if (!EditorUtility.DisplayDialog("Build Forest Trail",
-                "This creates (or rebuilds) Assets/ForestEscape/Scenes/ForestTrail.unity — the walk from Level 1 to the lake level.\n\nIt does not change Level 1 or Level 2. Continue?",
+                "This creates (or rebuilds) Assets/ForestEscape/Scenes/ForestTrail.unity — the walk and night camp from Level 1 to the lake level.\n\nIt does not change Level 1 or Level 2. Continue?",
                 "Build", "Cancel")) return;
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            _profile = 1;
             try { Build(); }
             finally { EditorUtility.ClearProgressBar(); }
+        }
+
+        [MenuItem("Forest Escape/Build Forest Rest 2 (Level 2 -> Level 3)", priority = 3)]
+        public static void BuildRest2Menu()
+        {
+            if (!EditorUtility.DisplayDialog("Build Forest Rest 2",
+                "This creates (or rebuilds) Assets/ForestEscape/Scenes/" + GameManager.Rest2Scene + ".unity — the night camp after the lake, with the gate to Level 3.\n\nIt does not change Level 1 or Level 2. Continue?",
+                "Build", "Cancel")) return;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            _profile = 2;
+            try { Build(); }
+            finally { EditorUtility.ClearProgressBar(); _profile = 1; }
         }
 
         static void Progress(string msg, float p) => EditorUtility.DisplayProgressBar("Building Forest Trail", msg, p);
 
         public static void Build()
         {
-            _rng = new System.Random(20261204);
+            _rng = new System.Random(_profile == 1 ? 20261204 : 20261205);
             _treeSpots.Clear();
+            _nightObjects.Clear();
             ResetCrystalCache();
             EnsureFolder(Root + "/Scenes");
             EnsureFolder(Gen);
@@ -75,20 +98,22 @@ namespace ForestEscape.EditorTools
             BuildLake(env);
             Progress("Lake gate", 0.45f);
             var gate = BuildGate(env);
-            var riddle = BuildRiddleStone(env);
+            var camp = BuildCampSpot(env);
+            BuildNightLights(env);
+            var riddle = _profile == 1 ? BuildRiddleStone(env) : null;
             Progress("Forest", 0.6f);
             BuildForest(env);
             BuildWalls(env);
             Progress("Player and game systems", 0.9f);
-            BuildGameSystems(gate, riddle);
+            BuildGameSystems(gate, riddle, camp);
 
             Progress("Saving", 0.97f);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
-            MakeKeyPrefab();
+            if (_profile == 1) MakeKeyPrefab();
             AssetDatabase.SaveAssets();
-            Debug.Log("[ForestEscape] Forest trail built: " + ScenePath);
+            Debug.Log("[ForestEscape] Scene built: " + ScenePath);
         }
 
         // ------------------------------------------------------------------ helpers
@@ -114,6 +139,7 @@ namespace ForestEscape.EditorTools
             float d = DistToPath(p) - 8f;
             d = Mathf.Min(d, Vector2.Distance(p, SpawnXZ) - 11f);
             d = Mathf.Min(d, Vector2.Distance(p, GateXZ) - 16f);
+            d = Mathf.Min(d, Vector2.Distance(p, CampXZ) - 9f);
             d = Mathf.Min(d, Vector2.Distance(p, LakeXZ) - (LakeRadius + 14f));
             return d;
         }
@@ -214,7 +240,7 @@ namespace ForestEscape.EditorTools
                     }
                 td.SetAlphamaps(0, 0, a);
             }
-            string tdPath = Gen + "/ForestTrail_Terrain.asset";
+            string tdPath = Gen + (_profile == 1 ? "/ForestTrail_Terrain.asset" : "/ForestRest2_Terrain.asset");
             AssetDatabase.DeleteAsset(tdPath);
             AssetDatabase.CreateAsset(td, tdPath);
 
@@ -254,7 +280,7 @@ namespace ForestEscape.EditorTools
             string gatePath = GateDefs.EntryModel(out bool customGate);
             Vector3 opening = customGate ? GateDefs.EntryOpening : GateDefs.ArchOpening;
             float archH = customGate ? 8.5f : 8f;
-            var arch = PlaceModel(gatePath, "Lake Gate", env, G, 0f, archH, Fit.Height, 16f, true, false, customGate ? GateDefs.EntryEuler : Vector3.zero);
+            var arch = PlaceModel(gatePath, _profile == 1 ? "Lake Gate" : "Level 3 Gate", env, G, 0f, archH, Fit.Height, 16f, true, false, customGate ? GateDefs.EntryEuler : Vector3.zero);
             arch.transform.rotation = Quaternion.identity;
             var b = RendererBounds(arch);
             float yaw = b.size.z > b.size.x ? 90f : 0f;
@@ -311,7 +337,7 @@ namespace ForestEscape.EditorTools
             sg.portalVisual = visual.gameObject;
             sg.blocker = seal;
             _gate = sg;
-            sg.sceneName = GameManager.LakeScene;
+            sg.sceneName = _profile == 1 ? GameManager.LakeScene : GameManager.Level3Scene;
             sg.swirl = swirl.transform;
             return arch.transform;
         }
@@ -378,6 +404,104 @@ namespace ForestEscape.EditorTools
         }
 
         // ------------------------------------------------------------------ forest scatter
+        // ------------------------------------------------------------------ the night camp
+        static GameObject _campTent, _campFire;
+
+        static Material GenMat(string name, System.Func<Material> make)
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(GenMats + "/" + name + ".mat");
+            return m != null ? m : make();
+        }
+
+        /// <summary>A small clearing beside the trail: a stone ring with firewood, the tent (hidden until pitched) and the fire (unlit).</summary>
+        static Transform BuildCampSpot(Transform env)
+        {
+            Vector3 C = OnGround(CampXZ);
+            var camp = new GameObject("Camp Spot").transform;
+            camp.SetParent(env, false);
+            camp.position = C;
+            var glowTex = AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "glow.png");
+            var sparkTex = AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "sparkle.png");
+
+            // the campfire (wood and stones are always there; the flames come when she lights it)
+            var fireModel = PlaceModel(L1 + "camp/campfire.glb", "Campfire", camp, C, 0f, 1.3f, Fit.MaxSize, 0f, true, false);
+            var fire = new GameObject("Fire").transform;
+            fire.SetParent(camp, false);
+            fire.position = C + Vector3.up * 0.25f;
+            var flameMat = GenMat("FX_Flame", () => Transparent("FX_Flame", glowTex, Color.white, true, true));
+            var emberMat = GenMat("FX_Ember", () => Transparent("FX_Ember", sparkTex, Color.white, true, true));
+            var flames = Particles("Flames", fire, fire.position, flameMat, new Color(1f, 0.55f, 0.15f), new Color(1f, 0.82f, 0.35f),
+                38f, 0.9f, 1.1f, 0.75f, 80, ParticleSystemShapeType.Cone, new Vector3(0.28f, 1, 1));
+            var sol = flames.sizeOverLifetime; sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 0.15f));
+            flames.transform.rotation = Quaternion.Euler(-90, 0, 0);
+            var embers = Particles("Embers", fire, fire.position + Vector3.up * 0.2f, emberMat, new Color(1f, 0.6f, 0.2f), new Color(1f, 0.9f, 0.5f),
+                7f, 2.2f, 1.4f, 0.09f, 40, ParticleSystemShapeType.Cone, new Vector3(0.3f, 1, 1), 0.6f, -0.05f);
+            embers.transform.rotation = Quaternion.Euler(-90, 0, 0);
+            var l = PointLight("FireLight", fire, fire.position + Vector3.up * 0.6f, new Color(1f, 0.58f, 0.25f), 5f, 12f);
+            l.shadows = LightShadows.None;
+            var ff = l.gameObject.AddComponent<FireFlicker>();
+            ff.fireLight = l; ff.baseIntensity = 5f;
+            _campFire = fire.gameObject;
+
+            // the tent from the camp, pitched beside the fire
+            Vector2 tentXZ = CampXZ + new Vector2(0f, 3.6f);
+            float tentYaw = Mathf.Atan2(CampXZ.x - tentXZ.x, CampXZ.y - tentXZ.y) * Mathf.Rad2Deg;
+            _campTent = PlaceModel(L1 + "camp/canvas-tent.glb", "Pitched Tent", camp, OnGround(tentXZ), tentYaw, 2.6f, Fit.Height, 4.5f, true, true);
+            if (_campTent == null)
+            {
+                _campTent = new GameObject("Pitched Tent");
+                _campTent.transform.SetParent(camp, false);
+            }
+
+            // a sleeping bag and a log to sit on, so the clearing reads as a camp spot even in daylight
+            PlaceModel(L1 + "camp/sleeping-bag.glb", "Sleeping Bag", camp, OnGround(CampXZ + new Vector2(-2.2f, 1.6f)), 70f, 1.9f, Fit.MaxSize, 0f, true, false);
+
+            // fireflies around the clearing at night
+            var flyMat = GenMat("FX_Firefly", () => Transparent("FX_Firefly", glowTex, Color.white, true, true));
+            var flies = Particles("Camp Fireflies", camp, C + Vector3.up * 1.4f, flyMat, new Color(0.75f, 1f, 0.45f), new Color(0.45f, 1f, 0.95f),
+                9f, 6f, 0.15f, 0.13f, 60, ParticleSystemShapeType.Box, new Vector3(14f, 2.4f, 14f), 0.45f);
+            _nightObjects.Add(flies.gameObject);
+            return camp;
+        }
+
+        /// <summary>Lantern posts along the trail and fireflies: at night the path still glows so she can see around her.</summary>
+        static void BuildNightLights(Transform env)
+        {
+            var root = new GameObject("--- NIGHT LIGHTS ---").transform;
+            root.SetParent(env, false);
+            var glowTex = AssetDatabase.LoadAssetAtPath<Texture2D>(UiPath + "glow.png");
+            var flyMat = GenMat("FX_Firefly", () => Transparent("FX_Firefly", glowTex, Color.white, true, true));
+            var lights = new GameObject("Lantern Lights");
+            lights.transform.SetParent(root, false);
+            int i = 0;
+            for (float z = 1f; z < GateXZ.y - 2f; z += 6.5f, i++)
+            {
+                float side = (i % 2 == 0) ? 1f : -1f;
+                Vector2 c = new Vector2(PathX(z) + side * 2.6f, z);
+                var lantern = PlaceModel(L1 + "camp/camp-lantern.glb", "Path Lantern", root, OnGround(c), Rand(0, 360), 0.55f, Fit.Height, 0f, true, false);
+                float top = lantern != null ? RendererBounds(lantern).center.y : Ground(c.x, c.y) + 0.3f;
+                var pl = PointLight("LanternLight", lights.transform, new Vector3(c.x, top + 0.15f, c.y), new Color(1f, 0.72f, 0.38f), 2.6f, 7f);
+                pl.shadows = LightShadows.None;
+            }
+            _nightObjects.Add(lights);
+            for (float z = -2f; z < GateXZ.y; z += 9f)
+            {
+                var ps = Particles("Fireflies", root, OnGround(new Vector2(PathX(z), z), 1.4f), flyMat, new Color(0.75f, 1f, 0.45f), new Color(0.45f, 1f, 0.95f),
+                    6f, 6f, 0.15f, 0.12f, 45, ParticleSystemShapeType.Box, new Vector3(12f, 2.4f, 10f), 0.45f);
+                _nightObjects.Add(ps.gameObject);
+            }
+        }
+
+        /// <summary>X of the trail at a given Z.</summary>
+        static float PathX(float z)
+        {
+            for (int i = 0; i < PathPts.Length - 1; i++)
+                if (z <= PathPts[i + 1].y)
+                    return Mathf.Lerp(PathPts[i].x, PathPts[i + 1].x, Mathf.InverseLerp(PathPts[i].y, PathPts[i + 1].y, z));
+            return PathPts[PathPts.Length - 1].x;
+        }
+
         static void BuildForest(Transform env)
         {
             var forest = new GameObject("--- FOREST ---").transform;
@@ -396,7 +520,7 @@ namespace ForestEscape.EditorTools
                 return true;
             }
             bool Special(Vector2 p, float r) =>
-                Vector2.Distance(p, SpawnXZ) < 6f + r || Vector2.Distance(p, GateXZ) < 9f + r || Vector2.Distance(p, LakeXZ) < LakeRadius + 4f + r;
+                Vector2.Distance(p, SpawnXZ) < 6f + r || Vector2.Distance(p, GateXZ) < 9f + r || Vector2.Distance(p, CampXZ) < 6.5f + r || Vector2.Distance(p, LakeXZ) < LakeRadius + 4f + r;
 
             int placed = 0;
             for (int i = 0; i < 8000 && placed < 260; i++)
@@ -416,14 +540,14 @@ namespace ForestEscape.EditorTools
             {
                 var p = new Vector2(Rand(-45, 45), Rand(-25, 30));
                 float pd = PlayDist(p);
-                if (pd < -3f || pd > 16f || DistToPath(p) < 3.2f || Special(p, -2f)) continue;
+                if (pd < -3f || pd > 16f || DistToPath(p) < 3.2f || Special(p, -2f) || Vector2.Distance(p, CampXZ) < 6f) continue;
                 PlacePrefab(bush, forest, OnGround(p, -0.1f), Rand(0, 360), Rand(0.8f, 1.5f)); n++;
             }
             for (int i = 0, n = 0; i < 5000 && n < 700; i++)
             {
                 var p = new Vector2(Rand(-45, 45), Rand(-25, 30));
                 float pd = PlayDist(p);
-                if (pd < -8f || pd > 12f || DistToPath(p) < 1.8f || Vector2.Distance(p, LakeXZ) < LakeRadius + 2f) continue;
+                if (pd < -8f || pd > 12f || DistToPath(p) < 1.8f || Vector2.Distance(p, LakeXZ) < LakeRadius + 2f || Vector2.Distance(p, CampXZ) < 4.5f) continue;
                 var g = grasses[_rng.Next(3)];
                 if (g != null) { PlacePrefab(g, forest, OnGround(p, -0.05f), Rand(0, 360), Rand(0.8f, 1.35f)); n++; }
             }
@@ -431,7 +555,7 @@ namespace ForestEscape.EditorTools
             {
                 var p = new Vector2(Rand(-45, 45), Rand(-25, 30));
                 float pd = PlayDist(p);
-                if (pd < -8f || pd > 10f || DistToPath(p) < 2.2f || Vector2.Distance(p, LakeXZ) < LakeRadius + 2f) continue;
+                if (pd < -8f || pd > 10f || DistToPath(p) < 2.2f || Vector2.Distance(p, LakeXZ) < LakeRadius + 2f || Vector2.Distance(p, CampXZ) < 4.5f) continue;
                 var f = flowers[_rng.Next(flowers.Length)];
                 if (f != null) { PlacePrefab(f, forest, OnGround(p, -0.03f), Rand(0, 360), Rand(0.8f, 1.3f)); n++; }
             }
@@ -485,7 +609,7 @@ namespace ForestEscape.EditorTools
         }
 
         // ------------------------------------------------------------------ player & systems (same as Level 1)
-        static void BuildGameSystems(Transform gate, Transform riddle)
+        static void BuildGameSystems(Transform gate, Transform riddle, Transform camp)
         {
             var sys = new GameObject("--- GAME ---").transform;
             var spawn = new GameObject("PlayerSpawn").transform;
@@ -535,13 +659,30 @@ namespace ForestEscape.EditorTools
             var gm = mgr.AddComponent<GameManager>();
             gm.player = fpc; gm.playerSpawn = spawn;
             gm.wakeUpIntro = false;
-            gm.chapterTitle = "The Path to the Lake";
-            gm.chapterSubtitle = "Chapter II";
-            gm.nextLevelScene = GameManager.LakeScene;
+            gm.chapterTitle = _profile == 1 ? "The Path to the Lake" : "Night in the Forest";
+            gm.chapterSubtitle = _profile == 1 ? "Chapter II" : "Chapter III";
+            gm.nextLevelScene = _profile == 1 ? GameManager.LakeScene : GameManager.Level3Scene;
             var qm = mgr.AddComponent<QuestManager>();
-            qm.chapter = 2;
+            qm.chapter = _profile == 1 ? 2 : 3;
             qm.lakeTarget = gate;
             qm.riddleTarget = riddle;
+            qm.campTarget = camp;
+
+            // the evening, the camp and the morning
+            var story = new GameObject("RestStory");
+            story.transform.SetParent(sys, false);
+            _dayNight = story.AddComponent<DayNight>();
+            _dayNight.sun = RenderSettings.sun;
+            _dayNight.nightObjects = _nightObjects.ToArray();
+            _rest = story.AddComponent<RestSequence>();
+            _rest.dayNight = _dayNight;
+            _rest.walkBeforeDusk = 10f;
+            _rest.duskDuration = 8f;
+            _rest.campSpot = camp;
+            _rest.tent = _campTent;
+            _rest.campfireFire = _campFire;
+            if (_profile == 2) _rest.gateToOpenAtDawn = _gate;
+            if (riddle != null && riddle.TryGetComponent<GateRiddle>(out var gr)) gr.requiresRest = _rest;
             var inv = mgr.AddComponent<Inventory>();
             inv.startingItems = new[] { "map", "compass", "lantern", "backpack", "tent", "key" };
             mgr.AddComponent<AudioManager>();
@@ -597,7 +738,7 @@ namespace ForestEscape.EditorTools
                 if (s.path != ScenePath) list.Add(s);
             int l1 = list.FindIndex(s => System.IO.Path.GetFileNameWithoutExtension(s.path) == "Level1");
             int l2 = list.FindIndex(s => System.IO.Path.GetFileNameWithoutExtension(s.path) == GameManager.LakeScene);
-            int at = l1 >= 0 ? l1 + 1 : (l2 >= 0 ? l2 : list.Count);
+            int at = _profile == 1 ? (l1 >= 0 ? l1 + 1 : (l2 >= 0 ? l2 : list.Count)) : (l2 >= 0 ? l2 + 1 : list.Count);
             list.Insert(at, new EditorBuildSettingsScene(ScenePath, true));
             EditorBuildSettings.scenes = list.ToArray();
         }
