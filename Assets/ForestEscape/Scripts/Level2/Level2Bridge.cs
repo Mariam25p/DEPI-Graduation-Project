@@ -242,17 +242,18 @@ namespace ForestEscape
             dim.preserveAspect = false;
             dim.rectTransform.Stretch(-150, -150, -150, -150);
             var card = UIKit.Panel(root, "Card", "panel_parchment");
-            card.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(860, 800));
-            UIKit.Img(card.transform, "Glow", "sparkle", new Color(1f, 0.86f, 0.5f, 0.9f)).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(300, 300));
+            card.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(860, 860));
+            _completeGlow = UIKit.Img(card.transform, "Glow", "sparkle", new Color(1f, 0.86f, 0.5f, 0.9f)).rectTransform;
+            _completeGlow.Place(new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(300, 300));
             UIKit.Img(card.transform, "Halo", "glow", new Color(1f, 0.8f, 0.35f, 0.8f)).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(260, 260));
             UIKit.Img(card.transform, "Key", "icon_key", Color.white).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(170, 170));
             UIKit.Txt(card.transform, "Small", "LEVEL 2 COMPLETED", UIRes.Title, 24, UIRes.Gold, TextAnchor.MiddleCenter).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -292), new Vector2(760, 34));
             UIKit.Txt(card.transform, "Title", "The Lake of Stones", UIRes.Title, 54, UIRes.Ink, TextAnchor.MiddleCenter).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -334), new Vector2(760, 66));
             UIKit.Img(card.transform, "Div", "divider", UIRes.InkSoft).rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -404), new Vector2(440, 24));
             var list = UIKit.Rect("Results", card.transform);
-            list.Place(new Vector2(0.5f, 1), new Vector2(0, -440), new Vector2(520, 140));
+            list.Place(new Vector2(0.5f, 1), new Vector2(0, -440), new Vector2(520, 180));
             UIKit.VList(list, 8);
-            foreach (var line in new[] { "Stones awakened in the right order", "You found the Key of the Lake" })
+            foreach (var line in new[] { "Explorer's Note Read", "Stones Awakened", "Key of the Lake obtained" })
             {
                 var row = UIKit.Rect("Row", list);
                 UIKit.HList(row, 12);
@@ -263,6 +264,8 @@ namespace ForestEscape
             var keys = UIKit.Txt(list, "Keys", "", UIRes.Title, 24, UIRes.Warm);
             keys.Layout(-1, 36);
             _completeKeys = keys;
+            _completeTime = UIKit.Txt(card.transform, "Time", "", UIRes.Italic, 22, UIRes.InkSoft, TextAnchor.MiddleCenter);
+            _completeTime.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 128), new Vector2(700, 30));
             var buttons = UIKit.Rect("Buttons", card.transform);
             buttons.Place(new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(640, 64));
             var h = UIKit.HList(buttons, 20, null, TextAnchor.MiddleCenter);
@@ -273,7 +276,8 @@ namespace ForestEscape
             return group;
         }
 
-        Text _completeKeys;
+        Text _completeKeys, _completeTime;
+        RectTransform _completeGlow;
 
         Image _black;
         bool _completeOpen;
@@ -281,12 +285,25 @@ namespace ForestEscape
         /// <summary>Taking the key ends Level 2 right away: the card says so and Level 2 gets its tick.</summary>
         IEnumerator ShowComplete()
         {
+            float time = Time.timeSinceLevelLoad;
             yield return new WaitForSecondsRealtime(0.9f);
             if (_completeKeys) _completeKeys.text = $"Magic Keys   {SaveSystem.KeyCount} / {SaveSystem.TotalKeys}";
+            if (_completeTime) _completeTime.text = $"Time by the lake   {Mathf.FloorToInt(time / 60f):00}:{Mathf.FloorToInt(time % 60f):00}";
             global::FirstPersonController.InputBlocked = true;
             global::FirstPersonController.LockCursor(false);
+            if (_hud != null && _hud.victorySound) AudioFX.Play(_hud.victorySound);
             _completeOpen = true;
-            yield return UIKit.FadeGroup(_complete, 1f, 0.6f);
+            // same entrance as Level 1's card: a small pop and the slowly turning star
+            _complete.transform.localScale = Vector3.one * 0.92f;
+            StartCoroutine(UIKit.FadeGroup(_complete, 1f, 0.6f));
+            float t = 0f;
+            while (_completeOpen)
+            {
+                t += Time.unscaledDeltaTime;
+                _complete.transform.localScale = Vector3.one * Mathf.Lerp(0.92f, 1f, Mathf.Clamp01(t / 0.5f));
+                if (_completeGlow) _completeGlow.localEulerAngles = new Vector3(0, 0, t * 20f);
+                yield return null;
+            }
         }
 
         /// <summary>Continue: the card closes and she can walk again; the compass leads back to the forest path.</summary>
