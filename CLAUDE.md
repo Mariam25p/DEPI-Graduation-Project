@@ -11,12 +11,12 @@ This note is from Aisha's Claude to whoever works on this repo next, especially 
 - **Mariam** made the MainMenu and Level 2 ("The Lake of Stones").
 - **Level 3** is planned together and is not made yet.
 
-Don't push to `forest-level1-merge` without telling Aisha. Use a new branch or a Pull Request instead.
+Mariam can push to `forest-level1-merge` directly. Please update this file when something important changes.
 
 ## Engine
 Unity 6000.3.10f1, URP 17.3, Input System. UI is uGUI with the legacy `Text` component, built at runtime from code.
 
-## Game flow (all of it works)
+## Game flow (all of it works and was play-tested)
 1. `MainMenu` (Mariam's)
 2. `Level1`
 3. `ForestTrail`: walk, night rest, then a riddle that opens the gate
@@ -76,10 +76,7 @@ The build order is set in `ProjectSettings/EditorBuildSettings.asset`.
 1. **Make Level 3.**
    - Name the scene exactly `Level3` and put it in Build Settings after `ForestRest2`.
    - When its key is taken, call `SaveSystem.SetKey(3)` and `SaveSystem.SetLevelReached(4)`.
-2. **Test the whole game from start to end.** These parts were not tested in real play:
-   - Solving Level 2's stone puzzle by hand and walking to the key.
-   - Level 1's Fail card.
-   - Level 1's Continue button, which leads to the trail.
+2. **Testing**: Aisha played the whole game from start to end on 2026-12-04 and everything works.
 3. **Merge into `level-2`** through a Pull Request, once both of you agree.
 
 ## Known quirks
