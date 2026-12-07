@@ -6,7 +6,9 @@ public static class WaterUpgradePopupLoader
 {
     static WaterUpgradePopupLoader()
     {
-        EditorApplication.delayCall += OpenPopupSafely;
+        // Team: the auto "Upgrade to Pro" popup is turned off (it opened on every script reload / Play
+        // and repainted constantly, slowing the editor). It can still be opened from the package's menu.
+        // EditorApplication.delayCall += OpenPopupSafely;
     }
 
     static void OpenPopupSafely()

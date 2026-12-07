@@ -21,6 +21,15 @@ EditorBuildSettings:
     path: Assets/ForestEscape/Scenes/ForestRest2.unity
     guid: 8fd238522086dcb4b91f4ba335cfb315
   - enabled: 1
+    path: Assets/Cave/Level3.unity
+    guid: cbb0c9bd793cc594e846478081a712b5
+  - enabled: 1
+    path: Assets/Cave/Level3_Puzzle.unity
+    guid: 3d7382c65fa5e71428d895e8d5275cae
+  - enabled: 1
+    path: Assets/Scenes/IslandOutside.unity
+    guid: 9d52fad3579521c47bd45fd4da92fcae
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:

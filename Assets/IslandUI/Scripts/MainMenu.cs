@@ -16,6 +16,8 @@ public class MainMenu : MonoBehaviour
 
     [Header("Scene to load when pressing Start")]
     public string gameSceneName = "Level1";
+    [Tooltip("Play the intro cutscene (journal + plane crash) here on the menu island before loading the game scene.")]
+    public bool playIntro = true;
 
     [Header("Panels")]
     public CanvasGroup mainPanel;
@@ -64,9 +66,19 @@ public class MainMenu : MonoBehaviour
     public void Play()
     {
         PlayerPrefs.Save();
+        if (playIntro && !string.IsNullOrEmpty(gameSceneName) && gameSceneName != "Intro" && Application.CanStreamedLevelBeLoaded(gameSceneName))
+        {
+            // the cutscene plays right here on the menu island, then loads the game scene
+            foreach (var orbit in FindObjectsByType<MenuCameraOrbit>(FindObjectsSortMode.None)) orbit.enabled = false;
+            var canvas = GetComponentInParent<Canvas>();
+            IntroCutscene.Begin(gameSceneName);
+            if (canvas) canvas.rootCanvas.gameObject.SetActive(false);
+            else gameObject.SetActive(false);
+            return;
+        }
         if (!string.IsNullOrEmpty(gameSceneName) && Application.CanStreamedLevelBeLoaded(gameSceneName))
         {
-            SceneManager.LoadScene(gameSceneName);
+            SceneFader.Load(gameSceneName);   // black loading screen hides the first heavy frames
             return;
         }
 

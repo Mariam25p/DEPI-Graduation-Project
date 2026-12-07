@@ -96,7 +96,10 @@ public class LevelHUD : MonoBehaviour
 
         if (!noteOpen && !IsOpen(completePanel) && !IsOpen(losePanel) && !failing && GameInput.Pause())
         {
-            if (IsOpen(pausePanel)) Resume();
+            if (IsOpen(pausePanel) || IslandPauseMenu.IsOpen)
+            {
+                if (!IslandPauseMenu.BackFromSubMenu()) Resume();   // Esc in Settings/Controls goes back first
+            }
             else Pause();
         }
     }
@@ -157,15 +160,17 @@ public class LevelHUD : MonoBehaviour
     }
 
     // ---------- Pause ----------
+    // Uses the same pause menu as Aisha's Level 1 (IslandPauseMenu); the old pausePanel stays hidden.
     public void Pause()
     {
-        Show(pausePanel, true);
+        IslandPauseMenu.Get().Open();
         Time.timeScale = 0f;
         Block(true);
     }
 
     public void Resume()
     {
+        IslandPauseMenu.CloseIfOpen();
         Show(pausePanel, false);
         Time.timeScale = 1f;
         Block(false);

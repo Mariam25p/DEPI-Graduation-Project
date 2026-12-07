@@ -595,7 +595,7 @@ public static class LakeLevelBuilder
         PlaceBottom(bridge, new Vector3(p.x, waterY - 0.35f, p.z));
     }
 
-    static FirstPersonController BuildPlayer(Camera cam, Vector3 start, Vector3 dir)
+    internal static FirstPersonController BuildPlayer(Camera cam, Vector3 start, Vector3 dir)
     {
         var player = new GameObject("Player");
         Undo.RegisterCreatedObjectUndo(player, "Player");
@@ -642,7 +642,7 @@ public static class LakeLevelBuilder
     static readonly Color Ink = new Color(0.30f, 0.18f, 0.08f, 1f);
     static readonly Color DarkGlass = new Color(0.10f, 0.07f, 0.04f, 0.75f);
 
-    static void BuildHUD()
+    internal static void BuildHUD()
     {
         EnsureEventSystem();
 

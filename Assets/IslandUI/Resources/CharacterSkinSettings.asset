@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 808f8e6099e54a729324472492a23c0f, type: 3}
+  m_Name: CharacterSkinSettings
+  m_EditorClassIdentifier: 
+  useCharacter: 1
+  modelPrefab: {fileID: 8348744350552457132, guid: 267074fbe815461e8b8acf8d07491f19, type: 3}
+  modelOffset: {x: 0, y: 0, z: 0}
+  turnSpeed: 12
+  sprintSpeedThreshold: 5
+  cameraDistance: 3.2
+  shoulderOffset: 0.45
+  cameraHeight: 0.25
+  collisionRadius: 0.25
+  hideModelBelow: 0.7
+  grassSteps:
+  - {fileID: 8300000, guid: fed8ad506ee0d514588563165fb40676, type: 3}
+  - {fileID: 8300000, guid: 835a8e16d6f81964b8f50736b9831246, type: 3}
+  - {fileID: 8300000, guid: 36359eabc8d59ae4cb07ed56cd2bf68b, type: 3}
+  - {fileID: 8300000, guid: b2227a89e34889544b2ffd7e4166ea31, type: 3}
+  stoneSteps:
+  - {fileID: 8300000, guid: d9a96e631f4fb1f4ea70db35ffa75b99, type: 3}
+  - {fileID: 8300000, guid: e7d8a22e49e471048be5f86b00fdd726, type: 3}
+  - {fileID: 8300000, guid: 575361f53bc7b05429d0ab5b11f05473, type: 3}
+  - {fileID: 8300000, guid: 7c5288420d8b9f94aabf1eda44668abe, type: 3}
+  stepVolume: 0.5

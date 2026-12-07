@@ -38,6 +38,9 @@ public class FirstPersonController : MonoBehaviour
 
     void Start() => LockCursor(true);
 
+    /// Re-reads the mouse sensitivity (after it was changed in the pause menu's Settings).
+    public void RefreshSensitivity() => sensitivity = PlayerPrefs.GetFloat(MainMenu.SensitivityKey, 2f);
+
     public static void LockCursor(bool locked)
     {
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;

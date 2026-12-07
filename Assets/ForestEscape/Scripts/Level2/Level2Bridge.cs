@@ -217,7 +217,9 @@ namespace ForestEscape
             _toastText.Shadowed(new Color(0, 0, 0, 0.6f));
             _toastGroup = toast.Group(0f, false);
 
-            BuildOrderStrip();
+            // Mariam: the stone order is NOT shown on screen any more (it gave the answer away).
+            // The player has to work it out from the explorer's note.
+            // BuildOrderStrip();
 
             _damage = UIKit.Img(_hudRoot, "DamageFlash", "vignette", new Color(0.8f, 0.05f, 0.05f, 0f));
             _damage.preserveAspect = false;
@@ -316,7 +318,15 @@ namespace ForestEscape
             Time.timeScale = 1f;
             global::FirstPersonController.InputBlocked = false;
             global::FirstPersonController.LockCursor(true);
-            if (Application.CanStreamedLevelBeLoaded(GameManager.Rest2Scene))
+            // Mariam: after the lake key the player goes straight on to the sealed cave (no camp rest).
+            var cave = FindAnyObjectByType<global::CaveEntrance>();
+            if (cave != null)
+            {
+                _cave = cave.enterPoint != null ? cave.enterPoint : cave.transform;
+                SetStage(5);
+                LevelHUD.Toast("Follow the compass to the sealed cave.");
+            }
+            else if (Application.CanStreamedLevelBeLoaded(GameManager.Rest2Scene))
             {
                 MakeExit();
                 SetStage(4);
@@ -347,6 +357,7 @@ namespace ForestEscape
         }
 
         Transform _exitGlow;
+        Transform _cave;
 
         void UpdateExit()
         {
@@ -481,10 +492,13 @@ namespace ForestEscape
                     Objective("Read the old note", _note.transform, "Old Note"); break;
                 case 1:
                     if (_puzzle == null) { SetStage(2); return; }
-                    Objective("Press the stones in the colour order shown above (E)", PuzzleCenter(), "Stone Circle"); break;
+                    Objective("Press the stones in the order hidden in the note (E)", PuzzleCenter(), "Stone Circle"); break;
                 case 2:
                     if (_gem == null) { SetStage(3); return; }
                     Objective("Take the " + _gem.gemName, _gem.transform, _gem.gemName); break;
+                case 5:
+                    _questTitle.text = "The Sealed Cave";
+                    Objective("Open the sealed cave by the lake (solve the rock puzzle)", _cave, "Sealed Cave"); break;
                 case 4:
                     _questTitle.text = "Into the Forest";
                     Objective("Walk back to the forest path", _exit, "Forest Path"); break;
@@ -497,6 +511,7 @@ namespace ForestEscape
         void Objective(string text, Transform target, string name)
         {
             _questObjective.text = string.IsNullOrEmpty(text) ? "" : "◆  " + text;
+            global::IslandPauseMenu.Objective = text;   // same objective line in the pause menu
             _target = target;
             _targetName = name;
             _targetStart = target != null && _player != null ? Mathf.Max(1f, Vector3.Distance(_player.position, target.position)) : 1f;

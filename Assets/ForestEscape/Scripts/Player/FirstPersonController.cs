@@ -203,7 +203,9 @@ namespace ForestEscape
                 if (_stepAcc > stepDistance)
                 {
                     _stepAcc = 0f;
-                    AudioManager.I?.PlaySfx("step", 0.35f, Random.Range(0.85f, 1.15f));
+                    // Mariam: use the team footstep clips (Resources/CharacterSkinSettings); fall back to the synth step.
+                    if (!global::IslandFootsteps.Play(transform.position))
+                        AudioManager.I?.PlaySfx("step", 0.35f, Random.Range(0.85f, 1.15f));
                 }
             }
             cameraRoot.localPosition = Vector3.Lerp(cameraRoot.localPosition, basePos, 1f - Mathf.Exp(-14f * Time.deltaTime));
